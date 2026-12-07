@@ -1,0 +1,6 @@
+{
+  "type": "object",
+  "properties": {
+    "source_name": {"type": "string", "title": "数据来源名称", "default": "本地模拟任务"}
+  }
+}

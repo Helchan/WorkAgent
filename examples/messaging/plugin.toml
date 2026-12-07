@@ -1,0 +1,8 @@
+[plugin]
+id = "demo.messaging"
+name = "模拟消息"
+version = "1.0.0"
+api_version = 1
+
+[entry]
+python = "plugin:setup"

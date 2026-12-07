@@ -1,0 +1,12 @@
+[plugin]
+id = "demo.tasks"
+name = "演示任务"
+version = "1.0.0"
+api_version = 1
+
+[entry]
+python = "plugin:setup"
+
+[config]
+schema = "settings.json"
+visible = ["source_name"]

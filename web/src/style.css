@@ -1,0 +1,111 @@
+/* Styles specific to the live workbench. See docs/workagent-ui.css for the shared design. */
+#root { min-width: 0; }
+button, input, select, textarea { font-family: inherit; }
+button { color: inherit; }
+button:disabled { opacity: .48; cursor: default; }
+button:focus-visible, [role="separator"]:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.app-shell { height: 100dvh; }
+
+#root .workspace {
+  --left-column-width: clamp(min(46%, 520px), var(--left-w), calc(100% - min(42%, 320px) - 8px));
+  grid-template-columns: var(--left-column-width) minmax(0, 1fr);
+  position: relative;
+}
+#root .workspace.ai-collapsed { grid-template-columns: minmax(0, 1fr); }
+#root .left-column {
+  --log-h: clamp(80px, var(--wanted-log), max(80px, calc(100dvh - 228px)));
+  grid-template-rows: 46px minmax(0, 1fr) var(--log-h) 28px;
+  min-width: 0;
+}
+#root .left-column.logs-collapsed { grid-template-rows: 46px minmax(0, 1fr) 0 28px; }
+#root .ai-panel {
+  --composer-h: clamp(84px, var(--wanted-composer), max(84px, calc(100dvh - 205px)));
+  min-width: 0;
+}
+#root .canvas-frame, #root .composer-box { position: relative; min-height: 0; }
+#root .canvas-panel, #root .log-panel { height: 100%; }
+#root .panel-toggle, #root .sz { position: absolute; }
+#root .panel-toggle { padding: 0; }
+#root .log-toggle { left: 50%; bottom: -4px; transform: translate(-50%, 50%); }
+#root .ai-toggle { left: calc(var(--left-column-width) + 4px); top: 50%; transform: translate(-50%, -50%); }
+#root .ai-collapsed .ai-toggle { left: auto; right: 4px; transform: translateY(-50%); }
+#root .sz-left { left: calc(var(--left-column-width) - 1px); top: 0; bottom: 0; }
+#root .sz-log { left: 0; right: 0; bottom: -9px; }
+#root .sz-composer { left: 0; right: 0; top: -5px; }
+#root .sz-composer:hover::after, #root .sz-composer.dragging::after { background: transparent; }
+#root .resizing { user-select: none; }
+#root .resizing-left { cursor: col-resize; }
+#root .resizing-log, #root .resizing-composer { cursor: row-resize; }
+
+.menu-actions { display: flex; align-items: center; gap: 6px; }
+.view-trigger svg { vertical-align: -1px; margin-left: 2px; }
+.menu-bar .m-item:disabled:hover { background: transparent; color: var(--muted); font-weight: 500; }
+#root .canvas-header { gap: 8px; }
+#root .canvas-tabs { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+#root .canvas-tools, #root .ctab { flex-shrink: 0; white-space: nowrap; }
+#root .canvas-body { min-height: 0; }
+.widget-title { gap: 10px; flex-wrap: wrap; }
+.widget-title > span { min-width: 0; overflow-wrap: anywhere; }
+.view-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; font-weight: 400; }
+.view-filters label { display: flex; align-items: center; gap: 5px; }
+.view-filters input, .view-filters select, .hitl-form select {
+  max-width: min(180px, 40vw); padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--surface); color: var(--text); font-size: 12px;
+}
+.table-frame { overflow: auto; }
+.table-frame td { overflow-wrap: anywhere; }
+.table-state, .empty-view p { color: var(--muted); font-size: 12.5px; margin: 10px 0 0; }
+.tag-success { background: #dcfce7; color: #166534; }
+.tag-neutral { background: var(--primary-soft); color: var(--primary); }
+
+.sb-right button { font: inherit; border: 0; background: transparent; }
+.sb-right button.sb-ver { color: #94a3b8; }
+.status-error { color: var(--danger); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-list .np-item { border: 0; width: 100%; text-align: left; }
+.notif-pop { max-width: calc(100vw - 20px); }
+.log-frame { min-height: 0; }
+.log-panel:focus-visible { outline: 1px solid var(--primary); outline-offset: -1px; }
+.clipboard-fallback { position: fixed; top: -1000px; }
+
+.ai-panel-header { flex: 0 0 auto; }
+.chat-scroll { min-height: 0; }
+.chat-scroll > * { flex-shrink: 0; }
+.bubble { white-space: pre-wrap; overflow-wrap: anywhere; }
+.scenario-list { display: grid; justify-items: center; gap: 6px; margin-top: 10px; }
+.scenario-list button:enabled:hover { color: var(--primary); background: var(--primary-soft); }
+.hitl-title { gap: 8px; }
+.hitl-title span:last-child:not(:first-child) { flex: 0 0 auto; }
+.approval-actor { font-size: 11.5px; color: #991b1b; margin: 0 0 7px; }
+.hitl-form { font-size: 12px; }
+.hitl-form label { display: flex; flex-direction: column; gap: 3px; }
+.hitl-form label.check { flex-direction: row; align-items: center; }
+.hitl-form label.check input { width: auto; }
+.hitl-form select { max-width: 100%; }
+.hist-pop { max-width: calc(100% - 20px); }
+.session-select { text-align: left; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+.session-rename { display: grid; gap: 6px; }
+#root .composer { margin: 0; }
+#root .composer textarea { min-height: 0; color: var(--text); }
+#root .composer-tools { flex: 0 0 auto; position: relative; }
+.command-button { margin-right: auto; }
+#root .cmd-menu { position: absolute; left: 8px; bottom: calc(100% + 4px); max-width: calc(100% - 16px); }
+.current-engine { cursor: default; }
+.current-engine:hover { background: none; }
+.workspace-error { color: var(--danger); margin: 4px 12px; font-size: 12px; overflow-wrap: anywhere; }
+.workagent-dialog { border: 0; color: var(--text); padding: 0; max-width: calc(100vw - 30px); max-height: calc(100dvh - 32px); font-size: 13px; }
+.workagent-dialog::backdrop { background: rgba(15, 23, 42, .35); }
+.workagent-dialog h2 { font-size: 15px; margin: 0 0 8px; }
+.dialog-content { padding: 18px; }
+.dialog-content > h3 { font-size: 13px; margin: 12px 0 6px; }
+.setting { border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 8px; }
+.setting-title, .setting dl div { display: flex; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
+.setting-title span, .setting dt { color: var(--muted); }
+.setting dl, .setting dd { margin: 6px 0 0; }
+
+@media (max-width: 620px) {
+  #root .workspace { --left-column-width: 100%; grid-template-columns: 100%; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+  #root .workspace.ai-collapsed { grid-template-rows: minmax(0, 1fr); }
+  #root .left-column { --log-h: clamp(50px, var(--wanted-log), 14dvh); }
+  #root .sz-left { display: none; }
+  #root .ai-toggle, #root .ai-collapsed .ai-toggle { left: auto; right: 12px; transform: translateY(-50%); }
+}

@@ -1,0 +1,22 @@
+.DS_Store
+.idea/
+.venv*/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+node_modules
+build/
+dist/
+workagent/static/
+.workagent/
+extensions.local/
+.env
+.env.*
+!.env.example
+
+# 本地设计资料
+/docs/对话内容.md
+/docs/WorkAgent骨架架构与扩展设计文档.md
+/docs/个人工作流Agent架构设计文档.*
+/docs/workagent-ui-prototype.html
