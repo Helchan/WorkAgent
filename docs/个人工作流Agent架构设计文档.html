@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>个人研发与测试工作流 Agent 架构设计文档 (v3.1)</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --text: #1e293b;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --l4-bg: #eff6ff;
+      --l4-border: #3b82f6;
+      --l4-text: #1e3a8a;
+      --l3-bg: #fffbeb;
+      --l3-border: #f59e0b;
+      --l3-text: #78350f;
+      --l2-bg: #ecfdf5;
+      --l2-border: #10b981;
+      --l2-text: #064e3b;
+      --l1-bg: #f5f3ff;
+      --l1-border: #8b5cf6;
+      --l1-text: #4c1d95;
+      --mem-bg: #fdf2f8;
+      --mem-border: #ec4899;
+      --sec-bg: #fef2f2;
+      --sec-border: #ef4444;
+      --radius: 12px;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      max-width: 1440px;
+      margin: 0 auto;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 24px 18px;
+    }
+    .brand {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    .nav-list li { margin-bottom: 4px; }
+    .nav-list a {
+      display: block;
+      padding: 7px 10px;
+      border-radius: 8px;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 13.5px;
+      transition: all 0.15s ease;
+    }
+    .nav-list a:hover, .nav-list a.active {
+      background: #eff6ff;
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .sidebar-actions {
+      margin-top: 24px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { border-color: var(--primary); color: var(--primary); }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+      width: 100%;
+    }
+    .btn-primary:hover { background: #1d4ed8; color: #fff; }
+
+    /* Main Content */
+    .main {
+      padding: 36px 48px 80px;
+      max-width: 1100px;
+    }
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px 32px;
+      box-shadow: var(--shadow);
+      margin-bottom: 28px;
+    }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: #1d4ed8;
+    }
+    .badge.green { background: #ecfdf5; color: #047857; }
+    .badge.purple { background: #f5f3ff; color: #6d28d9; }
+    h1 {
+      margin: 0 0 12px;
+      font-size: 26px;
+      line-height: 1.3;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .meta-item strong { display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 2px; }
+
+    section.doc-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px 32px;
+      box-shadow: var(--shadow);
+      margin-bottom: 24px;
+    }
+    h2 {
+      margin: 0 0 18px;
+      font-size: 20px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    h3 {
+      margin: 22px 0 10px;
+      font-size: 16px;
+      color: #0f172a;
+    }
+    p { margin: 0 0 12px; font-size: 14.5px; }
+    ul, ol { margin: 0 0 14px; padding-left: 22px; font-size: 14.5px; }
+    li { margin-bottom: 6px; }
+
+    /* Interactive Architecture Diagram */
+    .arch-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .arch-controls span {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-right: 4px;
+    }
+    .flow-btn {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      color: var(--text);
+      transition: all 0.15s ease;
+    }
+    .flow-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .flow-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .arch-board {
+      display: grid;
+      grid-template-columns: 76px 1fr 76px;
+      gap: 14px;
+      align-items: stretch;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .pillar {
+      border-radius: 12px;
+      padding: 14px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .pillar-mem {
+      background: var(--mem-bg);
+      border: 1.5px dashed var(--mem-border);
+      color: #9d174d;
+    }
+    .pillar-sec {
+      background: var(--sec-bg);
+      border: 1.5px dashed var(--sec-border);
+      color: #991b1b;
+    }
+    .pillar small {
+      display: block;
+      font-weight: 400;
+      font-size: 11px;
+      margin-top: 8px;
+      line-height: 1.4;
+      opacity: 0.85;
+    }
+
+    .layers-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .layer-card {
+      border-radius: 12px;
+      padding: 14px 16px;
+      border: 1.5px solid;
+      transition: all 0.2s ease;
+    }
+    .layer-4 { background: var(--l4-bg); border-color: var(--l4-border); }
+    .layer-3 { background: var(--l3-bg); border-color: var(--l3-border); }
+    .layer-2 { background: var(--l2-bg); border-color: var(--l2-border); }
+    .layer-1 { background: var(--l1-bg); border-color: var(--l1-border); }
+
+    .layer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .layer-title { font-weight: 700; font-size: 14.5px; }
+    .layer-4 .layer-title { color: var(--l4-text); }
+    .layer-3 .layer-title { color: var(--l3-text); }
+    .layer-2 .layer-title { color: var(--l2-text); }
+    .layer-1 .layer-title { color: var(--l1-text); }
+    .layer-tag {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.75);
+      color: var(--text);
+    }
+
+    .nodes-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+    }
+    .node-box {
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 12.5px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .node-box:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+    }
+    .node-box strong { display: block; font-size: 12.5px; margin-bottom: 2px; }
+    .node-box span { color: var(--text-muted); font-size: 11.5px; }
+
+    .connector {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+      padding: 2px 0;
+    }
+    .connector-pill {
+      background: #fff;
+      border: 1px solid var(--border);
+      padding: 2px 10px;
+      border-radius: 999px;
+    }
+
+    /* Highlight states */
+    .arch-board.filtering .node-box,
+    .arch-board.filtering .pillar {
+      opacity: 0.32;
+    }
+    .arch-board.filtering .node-box.hl,
+    .arch-board.filtering .pillar.hl {
+      opacity: 1;
+      box-shadow: 0 0 0 2px var(--primary), 0 6px 14px rgba(37, 99, 235, 0.16);
+      transform: translateY(-1px);
+    }
+
+    .inspector {
+      margin-top: 12px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      background: #f1f5f9;
+      border-left: 4px solid var(--primary);
+      font-size: 13px;
+    }
+    .inspector strong { color: #0f172a; }
+
+    /* Effort Bar */
+    .effort-bar {
+      display: flex;
+      height: 32px;
+      border-radius: 10px;
+      overflow: hidden;
+      margin: 12px 0;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #fff;
+    }
+    .effort-1 { width: 50%; background: #8b5cf6; display: flex; align-items: center; justify-content: center; }
+    .effort-34 { width: 30%; background: #3b82f6; display: flex; align-items: center; justify-content: center; }
+    .effort-2 { width: 20%; background: #10b981; display: flex; align-items: center; justify-content: center; }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0 18px;
+      font-size: 13.5px;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #f8fafc; font-weight: 600; }
+
+    /* Code blocks */
+    .code-wrap {
+      position: relative;
+      margin: 10px 0 16px;
+    }
+    pre {
+      margin: 0;
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 14px 16px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+    code {
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      background: #f1f5f9;
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 0.9em;
+    }
+    pre code { background: none; padding: 0; }
+    .copy-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      padding: 4px 10px;
+      font-size: 11.5px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #cbd5e1;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: #334155; color: #fff; }
+
+    /* Checklist */
+    .roadmap-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .phase-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      background: #f8fafc;
+    }
+    .phase-card h4 { margin: 0 0 10px; font-size: 14.5px; color: var(--primary); }
+    .chk-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 13px;
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+    .chk-item input { margin-top: 3px; }
+
+    .kv-table th:first-child,
+    .kv-table td:first-child { white-space: nowrap; width: 96px; }
+
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+      .main { padding: 20px; }
+      .arch-board { grid-template-columns: 1fr; }
+      .pillar { flex-direction: row; gap: 10px; padding: 10px 14px; }
+    }
+    @media print {
+      .sidebar, .arch-controls, .copy-btn, .inspector { display: none !important; }
+      .layout { grid-template-columns: 1fr; }
+      .main { padding: 0; max-width: 100%; }
+      section.doc-section, .hero { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">WorkAgent 架构设计</div>
+      <div class="brand-sub">v3.1 · 平台能力扩展 · 本地工作台</div>
+      <ul class="nav-list">
+        <li><a href="#sec1">1. 背景、痛点与原则</a></li>
+        <li><a href="#sec2">2. 总体四层交互架构</a></li>
+        <li><a href="#sec3">3. 各层详细设计</a></li>
+        <li><a href="#sec4">4. 认证与凭证保险库</a></li>
+        <li><a href="#sec5">5. 长期记忆系统专项</a></li>
+        <li><a href="#sec6">6. 结构化通信协议</a></li>
+        <li><a href="#sec7">7. 安全与合规边界</a></li>
+        <li><a href="#sec8">8. 分阶段演进路线图</a></li>
+        <li><a href="#sec9">9. 决策记录与待确认</a></li>
+      </ul>
+      <div class="sidebar-actions">
+        <button class="btn btn-primary" onclick="window.print()">打印 / 导出 PDF</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="hero">
+        <div class="badges">
+          <span class="badge">版本 v3.1</span>
+          <span class="badge green">企业内网合规 · 127.0.0.1</span>
+          <span class="badge purple">OpenCode / CodeAgent 底座</span>
+        </div>
+        <h1>个人研发与测试工作流 Agent 架构设计文档</h1>
+        <p>面向个人日常开发、测试与办公协同场景：在不修改内部 <code>CodeAgent</code> 源码的前提下，通过外挂连接层、本地网关、Web GUI 工作台与双层长期记忆系统，打造越用越懂你的专属数字员工。</p>
+        <p>首期验收核心插件、执行入口、工作台和模拟审批。真实平台、真实引擎与认证在骨架验证后接入。工程契约见 <a href="WorkAgent骨架架构与扩展设计文档.md">WorkAgent 骨架设计</a>。</p>
+        <div class="meta-grid">
+          <div class="meta-item"><strong>核心宿主引擎</strong>内部受控 CodeAgent（基于 OpenCode）</div>
+          <div class="meta-item"><strong>覆盖工作场景</strong>邮件/会议、内部平台、SSO 网站、研发与测试</div>
+          <div class="meta-item"><strong>核心设计理念</strong>能力增强而非限制、能力插件化、协议驱动 UI、HITL 审批</div>
+        </div>
+      </div>
+
+      <!-- Section 1 -->
+      <section class="doc-section" id="sec1">
+        <h2>1. 背景、痛点与设计原则</h2>
+        <h3>1.1 现状与核心痛点</h3>
+        <ul>
+          <li><strong>宿主工具受限</strong>：企业合规禁止使用 Claude Code、Cursor 等外部客户端，仅允许内部基于 OpenCode 二次开发的 <code>CodeAgent</code>。</li>
+          <li><strong>终端交互体验差</strong>：纯黑框 TUI 难以直观呈现平台报表、Bug 分布图表、测试用例树，也缺乏直观的审批确认交互。</li>
+          <li><strong>跨系统工作割裂</strong>：日常工作横跨企业邮箱、日历、需求/Bug 平台、团队自研 Web 系统与本地代码库，缺少统一入口。</li>
+          <li><strong>缺乏跨会话长期记忆</strong>：<code>CodeAgent</code> 仅支持单会话短期上下文，重启即遗忘测试环境 URL、鉴权方式、编码/测试习惯与历史排障经验。</li>
+        </ul>
+        <h3>1.2 核心架构原则</h3>
+        <ul>
+          <li><strong>引擎零魔改原则</strong>：不修改 <code>CodeAgent</code> 源码，将其作为无头（Headless）推理与工具调度引擎。</li>
+          <li><strong>能力增强原则（不替代、不降级）</strong>：CodeAgent 既有的 bash、文件读写、Git、MCP、多步规划与错误自愈能力必须原样可用；系统只在<strong>外围</strong>叠加连接器、GUI、记忆与审批，不包裹、不代理、不改写其原生工具调用链，冲突时原生能力优先。</li>
+          <li><strong>能力插件化原则</strong>：平台能力由仓外插件以具名工具和视图发布。插件根据平台支持情况选择 MCP、平台 CLI、HTTP API 或网页会话，认证方式独立选择。</li>
+          <li><strong>协议驱动 UI 原则</strong>：通过 <code>AGENTS.md</code> 约定结构化输出协议，由网关拦截解析并驱动前端动态渲染图表、表格与审批卡片。</li>
+          <li><strong>安全可控原则（Human-in-the-Loop）</strong>：只读与本地测试自动放行；发邮件、约会议、改单据、推送代码等高危动作必须经人工点击确认。</li>
+        </ul>
+      </section>
+
+      <!-- Section 2 -->
+      <section class="doc-section" id="sec2">
+        <h2>2. 总体四层交互架构图</h2>
+        <div class="arch-controls">
+          <span>高亮数据流视角：</span>
+          <button class="flow-btn active" onclick="setFlow('all', this)">全部架构</button>
+          <button class="flow-btn" onclick="setFlow('canvas', this)">平台数据 → 图表渲染流</button>
+          <button class="flow-btn" onclick="setFlow('hitl', this)">高危操作 → 人工审批流</button>
+          <button class="flow-btn" onclick="setFlow('memory', this)">长期记忆 → 自进化闭环</button>
+        </div>
+
+        <div class="arch-board" id="archBoard">
+          <!-- Left Pillar: Memory -->
+          <div class="pillar pillar-mem" data-flows="memory" onclick="inspectNode('贯穿全局：双层长期记忆系统', '存储于本地 ~/.my-agent-memory/。新建会话时由第三层 Hook 自动注入环境与规则记忆；对话中由 Agent 主动沉淀经验；会话结束归档至本地向量库。')">
+            长期记忆闭环
+            <small>规则自动注入<br>+<br>经验实时沉淀<br>+<br>向量历史检索</small>
+          </div>
+
+          <!-- Center 4 Layers -->
+          <div class="layers-stack">
+            <!-- Layer 4 -->
+            <div class="layer-card layer-4">
+              <div class="layer-header">
+                <span class="layer-title">第四层：交互表现层 (Web GUI Workbench)</span>
+                <span class="layer-tag">Streamlit 快速原型 / React 成熟工作台</span>
+              </div>
+              <div class="nodes-grid">
+                <div class="node-box" data-flows="canvas hitl memory" onclick="inspectNode('左侧工作区 66%（布局基线：原型 HTML）', '自上而下四段：46px 菜单栏（含通知铃铛与 SSO 入口）→ 内容呈现区（视图画布 + 钉住 + 导出）→ 运行日志区（默认 165px，可折叠）→ 28px 状态栏（仅邮箱/引擎图标 + 版本号）。')">
+                  <strong>左侧工作区 66%</strong>
+                  <span>菜单栏 / 自动任务 / 画布 / 可折叠日志</span>
+                </div>
+                <div class="node-box" data-flows="canvas hitl memory" onclick="inspectNode('右侧 AI 面板 34%（全高）', '会话标题栏（标题 + 时间 + 消息数 + 新建/重命名/清空/删除）+ 历史会话抽屉（分组/搜索/切换）+ 消息发送者与时间戳 + 可折叠步骤条 + 审批卡片 + 二态发送/停止按钮 + 引擎健康页脚。')">
+                  <strong>右侧 AI 面板 34%</strong>
+                  <span>会话标题 / 历史浮层 / 消息时间戳 / 审批卡</span>
+                </div>
+                <div class="node-box" data-flows="hitl memory" onclick="inspectNode('跨区入口：登录、通知与快捷指令', '右上角 SSO 登录（凭证加密并与本机绑定）与通知中心；记忆抽屉（可视化编辑规则）；快捷指令由输入框 ＋ / 斜杠唤起。')">
+                  <strong>SSO 登录 / 记忆抽屉 / 快捷指令</strong>
+                  <span>统一登录 / 规则编辑 / 参数化触发</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="connector"><span class="connector-pill">▲▼ HTTP / SSE / WebSocket（结构化渲染与审批事件）</span></div>
+
+            <!-- Layer 3 -->
+            <div class="layer-card layer-3">
+              <div class="layer-header">
+                <span class="layer-title">第三层：桥接与状态网关层 (Local Gateway · 127.0.0.1)</span>
+                <span class="layer-tag">Python FastAPI / 工具执行与工作台状态</span>
+              </div>
+              <div class="nodes-grid">
+                <div class="node-box" data-flows="canvas hitl" onclick="inspectNode('CodeAgent 双通道通信适配 (cli_adapter)', '优先对接 CodeAgent 内置 serve HTTP/SSE 接口；若内部版阉割了服务模式，则自动降级为 PTY 伪终端托管交互流。')">
+                  <strong>通信适配 (serve / PTY)</strong>
+                  <span>优先 HTTP API，PTY 伪终端兜底</span>
+                </div>
+                <div class="node-box" data-flows="memory" onclick="inspectNode('会话记忆注入钩子 (memory_hook)', '每次新建会话自动读取 profile_and_env.md 与 lessons_learned.md 注入首轮上下文；空闲或归档时触发复盘入库。')">
+                  <strong>记忆注入 Hook</strong>
+                  <span>开局自动加载 / 结束自动归档</span>
+                </div>
+                <div class="node-box" data-flows="hitl" onclick="inspectNode('统一登录与本地凭证保险库 (vault)', '首期提供凭证引用与模拟状态。后续由认证提供方管理 SSO 会话和机器人 Token，授权的适配器按需使用。自管登录的 CLI 使用自己的账号状态。')">
+                  <strong>统一登录 &amp; 凭证保险库</strong>
+                  <span>凭证引用 / 身份范围 / 连接状态</span>
+                </div>
+                <div class="node-box" data-flows="canvas" onclick="inspectNode('流式协议解析器 (stream_parser)', '实时扫描输出流中的 json:ui-widget 代码块，剥离纯文本并转换为结构化图表事件推给前端画布。')">
+                  <strong>流式协议解析器</strong>
+                  <span>拦截 ui-widget 驱动图表渲染</span>
+                </div>
+                <div class="node-box" data-flows="hitl" onclick="inspectNode('高危动作拦截状态机', '根据实际注册工具调用生成待审批卡片，编辑后重验参数与风险，并按调用 ID 返回执行结果。')">
+                  <strong>高危动作拦截器 (HITL)</strong>
+                  <span>挂起等待确认 → 放行或取消</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="connector"><span class="connector-pill">▲▼ HTTP REST/SSE（优先）或 PTY 伪终端字符流</span></div>
+
+            <!-- Layer 2 -->
+            <div class="layer-card layer-2">
+              <div class="layer-header">
+                <span class="layer-title">第二层：核心推理引擎层 (内部 CodeAgent + 规范体系)</span>
+                <span class="layer-tag">零源码魔改 · 配置文件与提示词调教</span>
+              </div>
+              <div class="nodes-grid">
+                <div class="node-box" data-flows="canvas hitl" onclick="inspectNode('CodeAgent 核心调度循环', '完全复用内部受控引擎的意图识别、多步工具路由、报错重试与自愈能力，大模型通道完全合规。')">
+                  <strong>推理与工具路由引擎</strong>
+                  <span>意图拆解 / 报错重试 / 合规通道</span>
+                </div>
+                <div class="node-box" data-flows="canvas" onclick="inspectNode('本地研发与测试执行器', '原生支持读写本地代码库、Git Diff 分析、生成 Pytest/Playwright 脚本并直接在终端跑通验证。')">
+                  <strong>本地代码与测试闭环</strong>
+                  <span>源码读写 / Git / pytest 执行</span>
+                </div>
+                <div class="node-box" data-flows="canvas memory hitl" onclick="inspectNode('AGENTS.md 与自定义命令', '注册所有工具用法、固化测试规范、强制结构化输出协议，并通过 .opencode/command/ 沉淀快捷指令。')">
+                  <strong>AGENTS.md & 快捷命令</strong>
+                  <span>工具说明书 / 输出协议 / 权限红线</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="connector"><span class="connector-pill">平台插件经工作台网关的统一执行入口调用</span></div>
+
+            <!-- Layer 1 -->
+            <div class="layer-card layer-1">
+              <div class="layer-header">
+                <span class="layer-title">第一层：内部能力与记忆连接层 (Connectors & Memory)</span>
+                <span class="layer-tag">真实平台在骨架验证后接入</span>
+              </div>
+              <div class="nodes-grid">
+                <div class="node-box" data-flows="hitl" onclick="inspectNode('办公协同适配器 (mail_tool / calendar_tool)', '封装企业邮箱读写与发送、日历空闲查询与创建会议接口，输出精简 JSON，写操作受 HITL 拦截。')">
+                  <strong>办公协同适配器</strong>
+                  <span>企业邮箱读写/发送 · 日历约会</span>
+                </div>
+                <div class="node-box" data-flows="canvas hitl" onclick="inspectNode('研发与测试平台适配器 (platform_tool / Playwright)', '平台可通过其提供的 MCP、CLI、HTTP API 或获准的网页会话接入。SSO 会话按允许范围复用。')">
+                  <strong>研发与测试平台适配器</strong>
+                  <span>平台 MCP / CLI / API · 授权会话</span>
+                </div>
+                <div class="node-box" data-flows="memory" onclick="inspectNode('长期记忆引擎 (memory_tool)', '管理本地结构化 Markdown 规则库与 ChromaDB/LanceDB 向量库，提供 add_rule 与 recall_history 能力。')">
+                  <strong>长期记忆引擎</strong>
+                  <span>MD 规则库 · 本地向量检索库</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Pillar: Security -->
+          <div class="pillar pillar-sec" data-flows="hitl" onclick="inspectNode('贯穿全局：安全与合规防线', '凭证统一入加密保险库并与本机绑定，绝不进 Prompt 或日志；服务仅监听 127.0.0.1；审批只作用于我们封装的外部写操作，不设全局命令黑名单，CodeAgent 原生 bash/文件/MCP 能力不受影响。')">
+            安全与合规防线
+            <small>凭证加密且机器绑定<br>+<br>数据不出内网<br>+<br>外部写操作必审</small>
+          </div>
+        </div>
+
+        <div class="inspector" id="inspectorBox">
+          <strong>节点详情预览：</strong>点击上方架构图中的任意模块或侧边纵栏，即可查看该组件的设计职责与实现方式。
+        </div>
+
+        <h3>建设顺序</h3>
+        <p>先验证核心插件、执行入口、声明式工作台和模拟审批，再按业务价值接入真实能力。</p>
+      </section>
+
+      <!-- Section 3 -->
+      <section class="doc-section" id="sec3">
+        <h2>3. 各层详细设计</h2>
+        <h3>3.1 第一层：内部能力与记忆连接层</h3>
+        <p>插件将平台能力映射为具名工具。业务契约和平台接入方式可以独立演进，同一平台也可以使用多条接入路径。</p>
+        <table>
+          <thead><tr><th>场景</th><th>接入方式</th><th>身份与授权</th></tr></thead>
+          <tbody>
+            <tr><td>平台直接提供 MCP 能力</td><td>将所需 MCP 工具映射成 WorkAgent 已注册工具</td><td>使用该服务要求的授权方式。插件明确暴露哪些能力</td></tr>
+            <tr><td>通过内部聊天工具发私聊</td><td>使用聊天工具自己的 CLI</td><td>使用该 CLI 当前配置的登录账号，预览显示发送身份和收件人</td></tr>
+            <tr><td>用机器人 X 给本人或他人发提醒</td><td>调用平台提供的机器人 API</td><td>使用机器人 X 的 Token，按机器人权限和获准接收范围发送</td></tr>
+            <tr><td>使用企业 SSO 访问具备对应权限的平台</td><td>符合平台支持的 API、MCP 或网页会话均可接入</td><td>使用对应应用认可的 SSO 会话。会话可在获准范围内复用，平台仍分别校验权限</td></tr>
+          </tbody>
+        </table>
+        <p>平台客户端、命令、业务字段和配置由私有插件维护。使用方将插件目录放入已配置的仓外扩展根目录即可接入。上游独立更新通用底层能力。</p>
+
+        <h3>3.2 第二层：核心推理引擎层（<code>CodeAgent</code> 调教）</h3>
+        <ul>
+          <li><strong>能力边界摸底</strong>：确认全局配置路径（<code>~/.config/opencode/config.json</code> 或 <code>~/.codeagent/config.json</code>），验证 <code>mcp</code>、<code>bash</code>、<code>AGENTS.md</code> 及 <code>serve</code> 模式支持情况。</li>
+          <li><strong>原生能力保留清单（红线）</strong>：终端 bash、本地文件读写、Git、MCP 工具、多步规划与自愈、TUI 直用——只允许"继续可用"，不允许被本项目代理或改写；新增配置与原生行为冲突时以原生行为为准。</li>
+          <li><strong>能力使用优先级</strong>：能用内置 bash / 文件 / Git / MCP 完成的任务，优先用内置能力；只有内部平台对接与长期记忆这类内置覆盖不到的事，才调用自研脚本。</li>
+          <li><strong><code>AGENTS.md</code> 规范体系</strong>：注册工具调用方式、固化测试框架（如 Pytest + Allure）与“先看 DOM/Diff → 写测试 → 跑通验证 → 再汇报”的闭环、强制结构化输出协议与自进化记忆指令。</li>
+          <li><strong>自定义指令</strong>：在 <code>.opencode/command/</code> 沉淀 <code>/gen-test</code>（Git Diff + 需求单转用例）、<code>/daily-sync</code>（早报与 Bug 汇总）。</li>
+        </ul>
+
+        <h3>3.3 第三层：桥接与状态网关层（Local Gateway）</h3>
+        <ul>
+          <li><strong>双通道适配与任务中断</strong>：优先代理 <code>codeagent serve</code> 的 HTTP/SSE 接口，否则降级为 <code>ptyprocess</code> / <code>node-pty</code> 托管；暴露 <code>POST /session/:id/abort</code> 支持前端【Stop】一键中断。</li>
+          <li><strong>记忆注入 Hook</strong>：新建会话时自动读取核心 Markdown 记忆注入上下文，并返回已加载规则摘要供前端展示；会话结束触发归档。</li>
+          <li><strong>过程事件与容错解析</strong>：提取 <code>tool_start / tool_end</code> 事件驱动前端步骤条，保留原始流供左侧【运行日志区】查看；<code>ui-widget</code> 解析失败时自动降级为 Markdown。</li>
+          <li><strong>审批和结果回传</strong>。宿主根据实际已注册的操作创建审批，覆盖 WorkAgent MCP、CLI 和 HTTP 写操作。编辑后重验参数和风险。CodeAgent 原生调用沿用引擎权限。</li>
+          <li><strong>统一登录与凭证保险库</strong>：首期提供凭证引用与模拟状态。真实 SSO、Token 保管和续期见第 4 章。</li>
+        </ul>
+
+        <h3>3.4 第四层：交互表现层（Web GUI Workbench）</h3>
+        <p>布局以 <code>workagent-ui-prototype.html</code> 为视觉基线。左侧工作区占 66%，右侧为全高 AI 面板。</p>
+        <p>首期采用 Python + FastAPI、React + TypeScript + Vite。按钮与 AI 共用打开视图、设置筛选和刷新动作，操作结果同步到发起对话的工作台。</p>
+        <table>
+          <thead>
+            <tr><th>区域</th><th>高度</th><th>职责</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>① 菜单栏</strong></td><td>46px 固定</td><td><strong>无边框、无底色</strong>，不承载程序名。自左至右：<code>视图</code>（下拉）、<code>记忆库</code>、<code>设置</code>、<code>关于</code>；右侧为通知铃铛（未读角标）与 SSO 登录入口</td></tr>
+
+            <tr><td><strong>② 内容呈现区</strong></td><td><code>1fr</code></td><td>动态画布 / 各类视图（工作台、MR、产能、自动化、AI）+ <code>📌 钉住视图</code> + 导出 CSV/Excel</td></tr>
+            <tr><td><strong>③ 运行日志区</strong></td><td>默认 165px（可拖拽）</td><td><strong>无标题栏</strong>，深色区域只显示日志正文；可折叠（见下方面板折叠）</td></tr>
+            <tr><td><strong>④ 状态栏</strong></td><td>28px 固定</td><td><strong>只属于左侧工作区</strong>（宽度与左栏一致，不延伸到 AI 面板下方）。左端完全预留；右端自左至右：邮箱图标 → 引擎（CPU）图标 → 版本号 <code>v3.0.0</code>；<strong>状态项一律只显示图标 + 状态点，名称由悬浮提示给出</strong></td></tr>
+          </tbody>
+        </table>
+        <ul>
+          <li><strong>状态栏</strong>：位于左栏最底部；AI 面板一直延伸到窗口底部、下方不再有横栏。
+            <ul>
+              <li><strong>只保留三项</strong>：邮箱（信封图标 + 状态点）、引擎（CPU 芯片图标 + 状态点）、版本号 <code>v3.0.0</code>（点击打开「关于」）。</li>
+              <li><strong>纯图标原则</strong>：所有状态项只显示图标，不附带文字标签；名称与状态说明通过 <code>title</code> 悬浮提示给出（如「邮箱 · 已连接」「CodeAgent · serve」）。后续新增状态项沿用同一规则，避免状态栏随条目增加而变长。</li>
+              <li><strong>不再显示</strong>：上下文条数、日志行数、日历、SSO、Bug 平台——要么别处可见（登录入口已表达 SSO 状态），要么属于噪音。</li>
+              <li><strong>左端完全空白</strong>：为后续新增状态项预留，不加占位符与分隔线；图标之间保留 16px 间距、图标 14px 见方，不画竖线。</li>
+              <li>邮箱与引擎状态点随登录态变化：已登录绿色、未登录橙色。</li>
+            </ul>
+          </li>
+          <li><strong>菜单栏</strong>：只有四个入口，不出现程序名（程序名与版本在「关于」与状态栏体现）——<code>视图</code>（下拉：预定义视图 + AI 视图）、<code>记忆库</code>（角标显示规则条数）、<code>设置</code>、<code>关于</code>。连接器状态<strong>不再是菜单项</strong>，统一收进底部状态栏。</li>
+          <li><strong>视图体系</strong>：工作台视图保留原有三 Tab；MR 视图展示我的 Merge Requests（编号 / 标题 / 分支 / 状态 / 增删行数）；产能视图展示成员提交次数、净增行数、评审通过率与迷你趋势柱；<strong>AI 视图</strong>由 Agent 按用户要求动态生成图表，示例为「某成员 1–12 月代码提交量」柱状图（逐月生长）+「累计趋势」折线图（从 1 月逐段绘制到当前月，面积渐显、端点跟随），并提供「重播动画」。</li>
+          <li><strong>运行日志区（无标题栏）</strong>：只显示带来源前缀与分级配色的日志正文，不再有“运行日志区”文字、行数角标与清空按钮；折叠入口在内容区与日志区之间的分界线中央（小圆按钮，图标随状态切换），折叠后日志行归零、整块隐藏，<strong>释放的高度由上方内容呈现区接管</strong>，仅在底部中央保留悬浮按钮。</li>
+          <li><strong>日志右键菜单</strong>：复制选中（保留文本选择）、复制全部、搜索日志、清空日志；搜索条浮在右上角，命中高亮，<code>Enter</code>/<code>↓</code> 跳下一个、<code>↑</code> 跳上一个（首尾循环），搜索条内提供上/下箭头按钮与 <code>n/m</code> 计数，无匹配时置灰；<code>Ctrl/Cmd+F</code> 快捷唤起。清空日志立即执行，不弹二次确认。</li>
+          <li><strong>日志保留策略</strong>：默认最近 500 行，超出自动丢弃最早日志；可在「系统设置 → 运行日志保留行数」调整为 50~5000。</li>
+          <li><strong>会话标题栏</strong>：左侧为当前会话标题 + 元信息（最近活跃时间 <code>YYYY-MM-DD HH:MM:SS</code> · 消息数），过长自动省略；右侧只保留两个图标按钮——<code>＋</code> 新建会话、<code>🕘</code> 历史会话管理。两者均为<strong>无边框、无底色的纯图标按钮</strong>（仅悬浮时出现浅灰底与主色图标）；不放 Tab、不放文字按钮，把宽度留给标题本身。</li>
+          <li><strong>历史会话浮层</strong>：点击 <code>🕘</code> 在会话区右上方弹出浮层卡片（约 336px 宽），<strong>不占满整个对话区、不改变对话区布局</strong>；点外部或 <code>Esc</code> 关闭。内部按「今天 / 昨天 / 更早」分组，<strong>每项只展示标题与完整时间戳 <code>YYYY-MM-DD HH:MM:SS</code> 两行</strong>——不展示最后一条消息摘要（信息噪音大、易泄露敏感内容，会话标题已足以区分场景）；顶部搜索框<strong>仅按标题过滤</strong>，避免出现“看不见的命中”。</li>
+          <li><strong>单会话操作</strong>：每项右侧 <code>⋯</code> 按钮，或直接在会话行上<strong>右键</strong>，弹出同一操作菜单——<code>重命名</code> / <code>清空消息</code> / <code>删除会话</code>（删除为红色）；重命名弹窗输入，删除与清空均二次确认。</li>
+          <li><strong>清空全部会话</strong>：浮层底部固定「清空全部会话」入口（红色文字按钮），确认后删除全部会话及其本地文件与归档索引，界面回到空态并提示「点击 ＋ 新建会话」。</li>
+          <li><strong>交互细节</strong>：切换会话后浮层自动收起；清空全部后浮层收起并进入空态，此时直接发送消息会<strong>自动新建会话</strong>；当前会话高亮；行菜单按视口边界自动翻转，避免被窗口裁切。</li>
+          <li><strong>会话持久化</strong>：会话与消息落在 <code>~/.workagent/sessions/</code>，与工作场景标签绑定；删除会话时同步清理该会话的归档索引。</li>
+          <li><strong>输入卡片</strong>：输入区是一个圆角描边卡片，内部两行——第一行多行文本域（Enter 发送 / Shift+Enter 换行，聚焦时整卡描边变主色并出现淡蓝投影）；第二行为<strong>底部操作区，整体右对齐</strong>：自左至右为模型选择器（模型名 + <code>serve</code> 徽标 + 推理强度 <code>Max ⌄</code>）→ 约 14px 间距 → 圆形发送按钮。模型选择器点击后在输入框上方弹出菜单，可切换模型与推理强度。</li>
+          <li><strong>底部操作区约束</strong>：模型选择器不得紧贴发送按钮（保留 14px 间距避免误点），也不得压住按钮热区；输入区变窄时优先省略模型名，保证发送按钮始终完整可见。</li>
+          <li><strong>无独立分割线</strong>：输入区与对话区之间不再有贯穿整栏的浅灰线，边界完全由输入卡片描边表达。</li>
+          <li><strong>无面板内页脚</strong>：原「CodeAgent · 在线 / 上下文 N 条规则」已移除，不再在输入框下方堆叠状态信息。</li>
+          <li><strong>拖拽热区贴合卡片上边框</strong>：10px 热区（上 5px / 下 5px）覆盖在输入卡片上边框上、仅限卡片宽度；光标进入仅切换为 <code>row-resize</code>。</li>
+          <li><strong>该热区不叠加任何视觉反馈</strong>：不变色、不加粗、不画高亮细线、不弹 tooltip。分界线通用热区默认会在悬浮/拖拽时绘制 2px 主色线，输入区热区需<strong>显式置为透明</strong>，否则会与卡片上边框叠成一条“加粗蓝线”；空白留白区不响应拖拽。</li>
+          <li><strong>发送/停止</strong>：单一二态圆形按钮——空闲态蓝色【↑】，无可发送内容时 45% 不透明度；生成中切换为红色【■ 停止】（等价 <code>POST /session/:id/abort</code>）。</li>
+          <li><strong>消息元信息</strong>：每条消息显示发送者（<code>helchan</code> / <code>WorkAgent</code>）与<strong>完整时间戳 <code>YYYY-MM-DD HH:MM:SS</code></strong>（等宽数字），AI 消息带 <code>WA</code> 头像标记，多轮时间线清晰可回溯。</li>
+          <li><strong>身份区分</strong>：对话中 AI 作者固定显示为 <code>WorkAgent</code>（本项目工作台身份）；<code>CodeAgent</code> 只是底层推理与工具执行引擎，仅出现在<strong>引擎状态页脚</strong>与<strong>运行日志来源前缀</strong>（<code>[CodeAgent]</code>）中，不作为对话作者出现。</li>
+          <li><strong>记忆入口迁移</strong>：右上角“N 条记忆”胶囊移除，改由左侧菜单「记忆库管理」角标承载；页脚保留“上下文：N 条规则已注入”摘要。</li>
+          <li><strong>多 Tab 与钉住</strong>：避免新回复冲掉正在对照查看的 Bug 表或测试用例；协议解析失败自动降级 Markdown。</li>
+          <li><strong>GUI 是增强而非替代</strong>：同一套 <code>AGENTS.md</code> 与工具脚本在终端依旧可独立跑通；GUI 未启动或异常时可直接退回 TUI 使用 CodeAgent，工作流不中断。</li>
+        </ul>
+
+        <p><strong>区块尺寸可调（分界线拖拽）</strong>：除菜单栏（46px 固定）外，四个相邻区块之间的分界线均可拖拽调整占比，拖完自动持久化，<strong>不提供复位能力</strong>。</p>
+        <table>
+          <thead>
+            <tr><th>分界线</th><th>方向</th><th>影响</th><th>最小尺寸约束</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>左侧工作区 ↔ 右侧 AI 面板</td><td>左右</td><td>66% / 34% 的比例</td><td>左 ≥ 520px，右 ≥ 380px</td></tr>
+            <tr><td>内容呈现区 ↔ 运行日志区</td><td>上下</td><td>日志区高度</td><td>≥ 80px（日志折叠时该分界线自动禁用）</td></tr>
+            <tr><td>对话气泡区 ↔ 输入区</td><td>上下</td><td>输入区高度</td><td>≥ 56px，并给上方对话区保留 200px</td></tr>
+          </tbody>
+        </table>
+        <ul>
+          <li><strong>热区与反馈</strong>：10px 透明热区覆盖 8px 间隙，悬浮/拖拽显示 2px 主色高亮线，光标切换 <code>col-resize</code> / <code>row-resize</code>。</li>
+          <li><strong>拖拽期间</strong>：禁用面板 hover 与文本选中（<code>user-select: none</code>），松手即落定并写入 <code>localStorage</code>（键 <code>workagent.sizes.v1</code>），刷新后恢复。</li>
+          <li><strong>输入区</strong>：多行文本域（Enter 发送 / Shift+Enter 换行），高度随分界线调整伸缩，不再固定单行。</li>
+          <li><strong>窗口收缩</strong>：按最小尺寸重新夹取，避免右侧面板或日志区被挤出视口。</li>
+        </ul>
+
+        <h3>3.5 自动化规则引擎（事件驱动）</h3>
+        <p>与“快捷指令”区分：快捷指令是<strong>人发起</strong>，自动化是<strong>事件发起</strong>。规则由网关常驻执行，GUI 只负责配置与观测。</p>
+
+        <h4>3.5.1 规则的四段式</h4>
+        <pre style="background:#0f172a;color:#cbd5e1;padding:12px 14px;border-radius:8px;font-size:12.5px;overflow:auto;">事件源 ─▶ 过滤条件 ─▶ 动作 ─▶ 通知渠道</pre>
+        <ul>
+          <li><strong>事件源</strong>：<code>mr.created</code> / <code>mr.updated</code> / <code>review.submitted</code> / <code>comment.created</code> / <code>ci.finished</code> 等，由适配器层归一化后上报（webhook 优先；无 webhook 则轮询，间隔可配，并对外暴露「最大检测延迟」）。</li>
+          <li><strong>过滤条件</strong>：作者、仓库、分支、目标分支、标签、检视意见等级等。</li>
+          <li><strong>动作</strong>：<code>notify(...)</code>（只读，可自动）；<code>score(...)</code> / <code>approve(...)</code> / <code>label(...)</code>（外部写操作，<strong>必须走 HITL 审批</strong>）。</li>
+          <li><strong>渠道</strong>：IM 小助手 / 邮件 / 仅站内，规则可覆盖全局默认。</li>
+        </ul>
+
+        <h4>3.5.2 有状态动作 vs 无状态动作</h4>
+        <table>
+          <thead><tr><th>类型</th><th>判定依据</th><th>是否需要本地状态</th></tr></thead>
+          <tbody>
+            <tr><td><strong>有状态动作</strong><br>（打分、审批、打标签）</td><td>结果可从远端平台<strong>回读</strong>（如「该 MR 我已打分」）</td><td><strong>不需要</strong>。执行前查远端状态；MR 重新提交导致评分被冲掉时，远端自然回到「未打分」，规则再次命中，无需本地猜测</td></tr>
+            <tr><td><strong>无状态动作</strong><br>（通知）</td><td>远端没有「是否已通知」的记录，轮询会反复命中同一对象</td><td><strong>需要本地状态</strong>：去重键 + 冷却窗口 + 频率上限</td></tr>
+          </tbody>
+        </table>
+
+        <h4>3.5.3 通知类规则的防轰炸约束（架构层强制，缺一不可）</h4>
+        <ol>
+          <li><strong>去重键（dedupe key）</strong>：<code>规则 ID + 业务对象 ID + 状态指纹</code>。状态指纹是对象<strong>可判定状态</strong>的摘要——MR 待评审 = <code>(mr_id, 必选评审集合的已打分位图)</code>；严重意见 = <code>(mr_id, comment_id, 当前等级, 当前状态)</code>。同一去重键在有效期内只通知一次。</li>
+          <li><strong>冷却窗口（cooldown）</strong>：同一去重键两次通知的最小间隔（默认 30 分钟）。</li>
+          <li><strong>频率上限（rate limit）</strong>：单规则每小时/每天最多 N 次，超出则丢弃并记为「被抑制」；另有全局兜底上限，防止多规则叠加轰炸。</li>
+        </ol>
+
+        <h4>3.5.4 通知必须先回读状态，再决定是否发送</h4>
+        <ul>
+          <li><strong>MR 待评审提醒</strong>：拉取该 MR 的必选评审列表与打分状态；全部已打分 → 跳过；未齐 → 才进入去重/冷却判断。仅凭「检测到新 MR」不足以决策。</li>
+          <li><strong>合码条件检查</strong>：必须同时满足「必选评审齐 + CI 通过 + 无阻塞意见」才通知合并人；任一条件回退则撤销待通知状态。</li>
+          <li><strong>严重检视意见</strong>：以「意见 ID + 当前等级 + 当前状态（open/resolved）」为指纹。关闭、降级、重新开启、新增一条意见都会产生<strong>不同指纹</strong>，因此算新事件；同一意见状态未变时反复轮询到，指纹不变 → 被去重抑制。</li>
+        </ul>
+
+        <h4>3.5.5 职责边界与可观测性</h4>
+        <ul>
+          <li>规则引擎与轮询跑在<strong>网关常驻进程</strong>，不依赖 GUI 是否打开；关掉浏览器规则照常运行。</li>
+          <li>引擎只做「判定 + 派发」；通知发送、打分请求由各自适配器实现，失败可重试并记录。</li>
+          <li>每次判定（发送 / 跳过 / 抑制）都写<strong>运行记录</strong>：时间 / 规则 / 业务对象 / 判定 / 说明。这是排查「为什么没收到通知」的唯一依据。</li>
+          <li>本地状态（去重键、冷却、计数）持久化在 <code>~/.workagent/automation/state.json</code>，可手工清理以便重放。</li>
+        </ul>
+
+        <p><strong>面板折叠（运行日志区 / AI 面板）</strong>：两块区域都通过<strong>分界线中央的小圆按钮</strong>折叠，不再用标题栏承载开关。</p>
+        <table>
+          <thead>
+            <tr><th>区域</th><th>折叠后的形态</th><th>图标（随状态切换）</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>运行日志区</td><td>高度归零、整块隐藏，画布占满；分界线消失，仅在底部中央保留悬浮按钮</td><td>展开态 <code>▾</code>（点击折叠） / 折叠态 <code>▴</code>（点击展开）</td></tr>
+            <tr><td>右侧 AI 面板</td><td>宽度归零、整块隐藏；<strong>左侧工作区接管释放出的宽度（66% → 100%）</strong>，图表与表格横向铺满，中间 8px 间隙一并归零；分界线消失，仅在窗口右缘中央保留悬浮按钮</td><td>展开态 <code>›</code>（点击折叠） / 折叠态 <code>‹</code>（点击展开）</td></tr>
+          </tbody>
+        </table>
+        <ul>
+          <li><strong>状态化图标</strong>：按钮显示的是“点下去会发生什么”，不是固定一种图标。</li>
+          <li><strong>折叠即让位</strong>：两块区域折叠时，相邻区域必须<strong>接管释放出的空间</strong>，不允许出现“面板消失但原地留白”。</li>
+          <li><strong>展开恢复原比例</strong>：折叠前记录左栏实际宽度（含手动拖拽后的值），展开按该宽度恢复，不回到默认 66/34。</li>
+          <li><strong>折叠期间不改写持久化尺寸</strong>：被撑满的宽度不写入 <code>localStorage</code>，避免下次展开误用全宽值。</li>
+          <li><strong>图表自适应</strong>：宽度变化后重排 AI 视图柱状图与折线图——柱高按新可用高度重算、折线 <code>viewBox</code> 按实际宽度重算，避免拉伸变形。</li>
+          <li><strong>按钮常驻</strong>：默认 60% 不透明度，悬浮变实；按钮独立于分界线热区之上，点击不会误触发拖拽。</li>
+          <li><strong>状态持久化</strong>：<code>workagent.logsCollapsed</code> / <code>workagent.aiCollapsed</code>，刷新后保持；展开时恢复上次拖拽出的高度与宽度，不做复位。</li>
+          <li><strong>互不干扰</strong>：日志折叠只影响高度，AI 面板折叠只影响宽度，两者可同时折叠。</li>
+        </ul>
+
+        <table>
+          <thead>
+            <tr><th>技术选型</th><th>适用阶段</th><th>优势与局限</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Streamlit / Chainlit（纯 Python）</strong></td><td>Phase 2 快速验证（1~2 天落地）</td><td>原生支持对话流、DataFrame 表格与 Plotly/ECharts 图表，界面定制自由度一般</td></tr>
+            <tr><td><strong>React / Vue + FastAPI</strong></td><td>Phase 3 成熟工作台（3~5 天）</td><td>左右分栏动态画布、审批卡片与实时流交互体验极佳，需内网 npm 镜像</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- Section 4 -->
+      <section class="doc-section" id="sec4">
+        <h2>4. 认证与本地凭证保险库（后续设计）</h2>
+        <p>SSO 用户会话、CLI 自管账号、机器人 Token 各有自己的授权与失效范围。骨架期只验证插件的凭证引用和认证状态。</p>
+        <h3>4.1 登录与使用流程</h3>
+        <ol>
+          <li><strong>SSO 登录</strong>。用户进入提供方支持的登录流程，获准插件按应用、账号、目标和权限使用会话。</li>
+          <li><strong>CLI 登录态</strong>。插件使用配置选定的 CLI 账号，报告连接状态与调用身份。</li>
+          <li><strong>机器人 Token</strong>。适配器按凭证引用获取对应机器人凭证，工具输入仅含发送所需的业务参数。</li>
+          <li><strong>状态联动</strong>。凭证失效提示登录或补配置，权限不足提示原因。SSO 退出只使依赖该会话的连接失效。</li>
+        </ol>
+
+        <h3>4.2 加密与“防拷走即用”设计</h3>
+        <p><strong>威胁模型</strong>：防的是凭证文件被拷贝、被云盘同步、随备份泄露后，在<strong>另一台机器</strong>上被解密使用；不防同一台机器上同一用户的恶意进程——该边界由系统全盘加密与登录口令兜底。</p>
+        <table class="kv-table">
+          <thead>
+            <tr><th>层次</th><th>机制</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>主密钥</strong></td><td>首次启动生成 32 字节随机 Master Key，存入<strong>系统密钥环</strong>（macOS Keychain / Windows DPAPI / Linux libsecret），绝不落普通文件，也不进版本库</td></tr>
+            <tr><td><strong>机器绑定</strong></td><td>数据密钥 = <code>HKDF-SHA256(MasterKey, salt = 机器指纹)</code>；指纹取 macOS <code>IOPlatformUUID</code>、Windows <code>MachineGuid</code>、Linux <code>/etc/machine-id</code></td></tr>
+            <tr><td><strong>数据加密</strong></td><td>AES-256-GCM，每条记录独立随机 nonce，AAD 绑定 <code>platform</code> 与 <code>host</code>，防止记录被跨平台移植或替换</td></tr>
+            <tr><td><strong>完整性</strong></td><td>文件头含版本号、写入时间与 GCM tag；解密失败直接判定“异机 / 被篡改”，清空并强制重新登录，不做降级尝试</td></tr>
+            <tr><td><strong>文件权限</strong></td><td><code>~/.workagent/vault/</code> 目录 0700，<code>credentials.enc</code> 文件 0600</td></tr>
+          </tbody>
+        </table>
+        <p><strong>为什么拷走也解不开</strong>：A 机器能解密，是因为 A 的系统密钥环里有 Master Key；把 <code>credentials.enc</code> 拷到 B 机器后，B 的密钥环里没有对应条目，且 HKDF 的 salt 是 A 的机器指纹——两个必要条件同时缺失，无法派生数据密钥。即使攻击者连 A 的密钥环条目一起导出，缺少 A 的机器指纹仍然解不开。</p>
+
+        <h3>4.3 凭证只在内存中流转</h3>
+        <ul>
+          <li>解密后的明文只存在于网关进程内存，用完以 <code>bytearray</code> 覆写清零，不落临时文件。</li>
+          <li>传给 L1 脚本时通过<strong>环境变量或 stdin</strong> 传递，<strong>禁止</strong>作为命令行参数（避免 <code>ps aux</code> / 进程列表泄露）。</li>
+          <li>绝不写入日志、Agent 上下文、<code>AGENTS.md</code> 或记忆文件；GUI 只展示“已登录 / 平台 / 过期时间”。</li>
+          <li><strong>口令是否保存</strong>：默认只保存派生出的会话凭证，不保存账号密码；若后续需要免交互自动续期，可选项式加密保存口令，并在登录弹窗中明确勾选与说明。</li>
+        </ul>
+
+        <h3>4.4 与 Playwright SSO 的关系</h3>
+        <ul>
+          <li>有 API 的平台使用接口认可的认证方式。允许复用 SSO 时，适配器只向获准的目标提供凭证。</li>
+          <li>无 API 的内部站点：登录成功后导出 <code>storageState</code> 加密入库，巡检时加载该状态即可继承 SSO 登录态，不再依赖“关掉 Chrome / 复制 Profile”的笨办法；遇到强制二次认证时，回退到可人工接管的 Playwright 有头模式。</li>
+        </ul>
+      </section>
+
+      <!-- Section 5 -->
+      <section class="doc-section" id="sec5">
+        <h2>5. 长期记忆系统专项设计</h2>
+        <p>在本地 <code>~/.my-agent-memory/</code> 目录构建双层混合记忆架构，彻底解决跨会话失忆问题：</p>
+        <table>
+          <thead>
+            <tr><th>记忆类型</th><th>存储载体</th><th>加载与检索方式</th><th>典型存储内容</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>事实与环境记忆</strong><br><em>Semantic Memory</em></td><td><code>profile_and_env.md</code></td><td><strong>启动全量注入</strong>：新建会话由网关注入</td><td>测试环境 URL、常用联系人、模块负责人、业务缩写</td></tr>
+            <tr><td><strong>经验与避坑记忆</strong><br><em>Procedural Memory</em></td><td><code>lessons_learned.md</code></td><td><strong>启动全量注入</strong>：新建会话由网关注入</td><td>用户纠正的代码/测试规范、内部接口报错排查经验</td></tr>
+            <tr><td><strong>工作流水账记忆</strong><br><em>Episodic Memory</em></td><td><code>work_log.jsonl</code> + ChromaDB / LanceDB</td><td><strong>按需语义检索</strong>：调用 <code>memory_tool.py recall</code></td><td>每日工作摘要、历史邮件纪要、复杂 Bug 排查链路</td></tr>
+          </tbody>
+        </table>
+        <p><strong>自进化闭环</strong>：① <strong>实时学习</strong>（被纠正时主动提炼规则写入 MD） → ② <strong>会话归档</strong>（结束任务自动摘要入库） → ③ <strong>人工纠偏</strong>（GUI 记忆面板随时增删改，防止幻觉固化）。</p>
+      </section>
+
+      <!-- Section 6 -->
+      <section class="doc-section" id="sec6">
+        <h2>6. 前后端结构化通信协议规范</h2>
+        <h3>6.1 图表与表格渲染协议（<code>json:ui-widget</code>）</h3>
+        <div class="code-wrap">
+          <button class="copy-btn" onclick="copyCode(this)">复制</button>
+          <pre><code>```json:ui-widget
+{
+  "widget_id": "bug_dist_2026w49",
+  "widget_type": "bar_chart | pie_chart | line_chart | data_table",
+  "title": "本周各模块提测 Bug 分布统计",
+  "columns": ["模块名称", "严重Bug数", "一般Bug数"],
+  "data": [
+    {"模块名称": "订单中心", "严重Bug数": 2, "一般Bug数": 8},
+    {"模块名称": "支付网关", "严重Bug数": 0, "一般Bug数": 3}
+  ]
+}
+```</code></pre>
+        </div>
+        <h3>6.2 高危操作审批事件</h3>
+        <p><code>approval.requested</code> 由执行入口创建，包含调用 ID、具名操作、执行身份、目标、预览及可编辑字段。批准、拒绝和修改走宿主接口。引擎按调用 ID 接收执行结果。</p>
+      </section>
+
+      <!-- Section 7 -->
+      <section class="doc-section" id="sec7">
+        <h2>7. 安全与合规边界</h2>
+        <ul>
+          <li><strong>凭证严格隔离</strong>：SSO Cookie、API Token 严禁写入 <code>AGENTS.md</code>、Prompt 或仓库，统一由第 4 章的本地加密凭证保险库保管，脚本运行时经 <code>credential_broker</code> 按需取用。</li>
+          <li><strong>数据不出内网</strong>：记忆文件、向量库、网关与 Web UI 均绑定 <code>127.0.0.1</code>，大模型推理全走内部 <code>CodeAgent</code> 合规通道。</li>
+          <li><strong>操作权限分级（按“谁封装、谁负责”划分，而非拦截引擎）</strong>：
+            <ul>
+              <li><strong>Allow（自动放行）</strong>：<code>git status/diff</code>、<code>pytest</code>、读邮件、查 Bug 列表、只读抓取页面。</li>
+              <li><strong>Ask（强制审批）</strong>：WorkAgent 注册插件经 MCP、CLI 或 HTTP 发起的外部状态变更须审批，包括发私聊、发机器人提醒、发邮件、约会议和更新平台单据。</li>
+              <li><strong>不设全局命令黑名单</strong>：不接管、不过滤 CodeAgent 自身的 bash / 文件读写 / MCP 调用；原生工具链的破坏性操作防护依托其自带权限配置与本地版本控制，避免“为了安全把 CLI 原本能干的活搞坏”。审批边界始终画在新增的外部写能力上，而不是画在引擎前面。</li>
+            </ul>
+          </li>
+        </ul>
+      </section>
+
+      <!-- Section 8 -->
+      <section class="doc-section" id="sec8">
+        <h2>8. 分阶段演进路线图（Roadmap）</h2>
+        <div class="roadmap-grid">
+          <div class="phase-card">
+            <h4>Phase 1 · 核心骨架和模拟验收</h4>
+            <label class="chk-item"><input type="checkbox" /> 搭建插件注册、执行、连接与凭证引用契约和 Web 工作台</label>
+            <label class="chk-item"><input type="checkbox" /> 用 MockEngine 验收视图操作、模拟审批、仓外安装和核心升级</label>
+          </div>
+          <div class="phase-card">
+            <h4>Phase 2 · 真实引擎与平台扩展</h4>
+            <label class="chk-item"><input type="checkbox" /> 按实测能力适配 CodeAgent 的工具调用、结果回传、流式及中断</label>
+            <label class="chk-item"><input type="checkbox" /> 在仓外接入平台 MCP、CLI 或 API，按需引入 Token 与 SSO</label>
+          </div>
+          <div class="phase-card">
+            <h4>Phase 3 · 工作流能力扩展</h4>
+            <label class="chk-item"><input type="checkbox" /> 按场景完善自动化、通知渠道和记忆，新增通用机制由上游统一维护</label>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 9 -->
+      <section class="doc-section" id="sec9">
+        <h2>9. 决策记录与待确认事项</h2>
+        <h3>9.1 设计决策（累计至 v3.1）</h3>
+        <table>
+          <thead>
+            <tr><th>编号</th><th>议题</th><th>结论</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>D1</td><td>引擎定位</td><td>CodeAgent 是<strong>增强对象，不是限制对象</strong>：原生 bash / 文件读写 / Git / MCP / 多步规划全部保留，网关不设全局命令拦截</td></tr>
+            <tr><td>D2</td><td>左右分栏</td><td>以 <code>workagent-ui-prototype.html</code> 为唯一基线：左 66% 工作区（菜单 / 自动任务 / 画布 / 可折叠日志），右 34% 全高 AI 面板</td></tr>
+            <tr><td>D3</td><td>SSO 登录</td><td>真实接入阶段使用身份提供方支持的登录流程，获准插件按权限使用相关会话（第 4 章）</td></tr>
+            <tr><td>D4</td><td>运行日志区</td><td>常驻展示并支持折叠；折叠后上方内容呈现区自动占满释放出的空间</td></tr>
+            <tr><td>D5</td><td>版本与命名</td><td>文档版本号统一维护（文档当前 v3.1，应用版本独立）；内部 CLI 统一称 <code>CodeAgent</code>，不再保留占位名</td></tr>
+            <tr><td>D6</td><td>会话面板（v1.3）</td><td>会话入口由顶部 Tab 改为「会话标题栏 + 历史会话抽屉」，支持新建 / 重命名 / 清空消息 / 删除会话；消息显示发送者与时间戳；记忆条数入口迁至左侧菜单</td></tr>
+            <tr><td>D7</td><td>会话交互细化（v1.4）</td><td><code>＋</code> 图标新建；<code>🕘</code> 图标弹出历史浮层（不占满对话区）；每项 <code>⋯</code> 或右键触发重命名/清空/删除；浮层底部支持清空全部会话</td></tr>
+            <tr><td>D8</td><td>时间戳与可调布局（v1.5）</td><td>会话时间统一 <code>YYYY-MM-DD HH:MM:SS</code>；四条分界线可拖拽（左右分栏、自动任务区、日志区、输入区），尺寸自动持久化、不提供复位；菜单栏高度固定</td></tr>
+            <tr><td>D9</td><td>日志去壳与面板折叠（v1.6）</td><td>日志区移除标题栏/清空按钮，折叠按钮放在分界线中央、图标随状态切换；折叠后仅留悬浮按钮；日志右键菜单提供复制/搜索/清空；默认保留 500 行（设置面板可调）；AI 面板同样支持整栏折叠</td></tr>
+            <tr><td>D10</td><td>搜索导航与按钮样式（v1.7）</td><td>日志搜索增加上一个/下一个箭头按钮与计数、无匹配置灰；清空日志立即执行不确认；<code>＋</code> 新建、发送/停止按钮统一改为线框幽灵样式（去掉实心底色）</td></tr>
+            <tr><td>D11</td><td>对话身份命名（v1.8）</td><td>AI 回复作者显示为 <code>WorkAgent</code>（头像 <code>WA</code>）；<code>CodeAgent</code> 仅代表底层引擎，只出现在引擎状态页脚与日志来源前缀中</td></tr>
+            <tr><td>D12</td><td>输入卡片与图标按钮（v1.9）</td><td>会话标题栏两个图标按钮改为无边框无底色；发送按钮移入输入卡片右下角并改为圆形；输入卡片内新增模型与推理强度选择器</td></tr>
+            <tr><td>D13</td><td>输入区去分割线（v2.0）</td><td>移除输入区与对话区之间的整栏分割线；拖拽热区改为贴合输入卡片上边框（卡片宽度 × 上 5/下 5），悬浮时边框变主色，空白区不触发</td></tr>
+            <tr><td>D14</td><td>底部操作区右对齐（v2.1）</td><td>模型选择器由左侧移到右侧、与圆形发送按钮相邻并保留 14px 间距；输入区变窄时优先省略模型名，保证发送按钮完整可见</td></tr>
+            <tr><td>D15</td><td>拖拽反馈最小化（v2.2）</td><td>输入卡片上边框不再随悬浮/拖拽变主色，也不显示“拖动调整高度”浮层提示；拖拽仅以 <code>row-resize</code> 光标表达</td></tr>
+            <tr><td>D16</td><td>热区高亮彻底移除（v2.3）</td><td>输入区热区继承的“悬浮/拖拽画 2px 主色线”规则被显式置为透明，消除与卡片上边框叠加形成的加粗蓝线；其余分界线保留高亮</td></tr>
+            <tr><td>D17</td><td>菜单栏与状态栏（v2.4）</td><td>菜单栏去边框去品牌，仅保留「视图 / 记忆库 / 设置 / 关于」；新增视图体系（预定义 MR、产能 + AI 动态生成图表，带动画）；连接器与引擎状态统一收进窗口底部全局状态栏，移除 AI 面板页脚</td></tr>
+            <tr><td>D18</td><td>折叠语义统一（v2.5）</td><td>AI 面板折叠后左侧工作区接管全部宽度（与日志折叠接管高度一致）；展开恢复折叠前宽度而非默认比例；折叠期间不写入持久化尺寸；折叠后按钮贴窗口右缘居中；宽度变化重排 AI 图表</td></tr>
+            <tr><td>D19</td><td>账号入口分流（v2.6）</td><td>未登录点击→登录弹窗；已登录点击→账号菜单（账号信息 / 登录与过期时间 / 查看详情 / 切换账号 / 退出登录）；登录弹窗在已登录态下复用为「切换账号」；状态栏连接器随登录态变色</td></tr>
+            <tr><td>D20</td><td>状态栏归属与精简（v2.7）</td><td>状态栏收进左栏底部（不延伸到 AI 面板下方），AI 面板铺到窗口底部；仅保留邮箱、引擎、版本号三项并整体右对齐；左端留空供扩展；去掉上下文条数、日志行数、日历、SSO、Bug 平台与分隔竖线</td></tr>
+            <tr><td>D21</td><td>状态项纯图标化（v2.8）</td><td>状态栏所有状态项只显示图标 + 状态点，不附文字；名称通过悬浮提示（<code>title</code>）给出；引擎项改为 CPU 芯片图标；后续新增项同规则</td></tr>
+            <tr><td>D22</td><td>历史会话去掉摘要（v2.9）</td><td>历史会话列表每项只保留标题与完整时间戳，不再展示最后一条消息摘要；搜索随之改为仅按标题匹配</td></tr>
+            <tr><td>D23</td><td>自动化与快捷指令分离（v3.0）</td><td>原“自动任务区”是手动快捷指令，移入输入框 <code>＋</code>/<code>/</code> 命令面板；新增「⚡ 自动化」视图承载事件驱动规则（触发器/条件/动作/渠道 + 启停 + 运行记录）；新增通知中心铃铛；规则引擎常驻网关，GUI 关闭仍运行</td></tr>
+            <tr><td>D24</td><td>通知防轰炸约束（v3.0）</td><td>通知动作必须同时声明去重键（规则+对象+状态指纹）、冷却窗口、频率上限；执行前先回读远端状态再决定是否通知；有状态动作（打分/审批）以远端回读为准，无状态动作（通知）以本地状态管控</td></tr>
+            <tr><td>D25</td><td>平台接入与身份</td><td>平台插件选择 MCP、CLI 或 API。CLI 账号、个人 Token、机器人 Token 和 SSO 会话分别管理</td></tr>
+            <tr><td>D26</td><td>人与 AI 操作工作台</td><td>共用打开视图、筛选和刷新。首期用 MockEngine 验证</td></tr>
+          </tbody>
+        </table>
+        <h3>9.2 仍待确认</h3>
+        <ol>
+          <li><strong>CodeAgent 能力探测结果</strong>：是否支持 <code>serve</code> 模式？全局配置路径与规则文件名是否仍为 <code>AGENTS.md</code>？</li>
+          <li><strong>内部系统鉴权与优先清单</strong>：邮箱、日历、需求/Bug 平台、自研网站各自的鉴权方式，最先打通哪 1~2 个？</li>
+          <li><strong>研发与测试技术栈细节</strong>：主力开发语言、单元测试/UI 自动化框架偏好（如 Python + Pytest + Playwright）。</li>
+          <li><strong>SSO 认证协议细节</strong>：内部 SSO 是表单登录、OAuth2 还是 CAS 票据？是否强制 MFA？若强依赖人工二次验证，凭证有效期与续期策略需相应调整。</li>
+        </ol>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    function setFlow(flow, btn) {
+      document.querySelectorAll('.flow-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const board = document.getElementById('archBoard');
+      const items = board.querySelectorAll('.node-box, .pillar');
+      if (flow === 'all') {
+        board.classList.remove('filtering');
+        items.forEach(el => el.classList.remove('hl'));
+        return;
+      }
+      board.classList.add('filtering');
+      items.forEach(el => {
+        const flows = (el.getAttribute('data-flows') || '').split(' ');
+        el.classList.toggle('hl', flows.includes(flow));
+      });
+    }
+
+    function inspectNode(title, desc) {
+      const box = document.getElementById('inspectorBox');
+      box.innerHTML = '<strong>' + title + '：</strong>' + desc;
+    }
+
+    function copyCode(btn) {
+      const code = btn.nextElementSibling.innerText;
+      navigator.clipboard.writeText(code).then(() => {
+        const orig = btn.innerText;
+        btn.innerText = '已复制';
+        setTimeout(() => btn.innerText = orig, 1500);
+      });
+    }
+
+    // Highlight active nav link on scroll
+    const sections = document.querySelectorAll('section.doc-section');
+    const navLinks = document.querySelectorAll('.nav-list a');
+    window.addEventListener('scroll', () => {
+      let current = '';
+      sections.forEach(sec => {
+        if (window.scrollY >= sec.offsetTop - 120) current = sec.id;
+      });
+      navLinks.forEach(a => {
+        a.classList.toggle('active', a.getAttribute('href') === '#' + current);
+      });
+    });
+  </script>
+</body>
+</html>

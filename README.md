@@ -8,7 +8,7 @@ WorkAgent 是可扩展的本地工作流工作台。当前版本用模拟引擎�
 
 在右侧选择「打开演示任务，筛选待处理并刷新」，左侧会更新同一张表格。「给同事发送模拟私聊」和「给本人发送模拟提醒」会显示可编辑的审批卡片，执行结果保存在本地模拟连接中。
 
-桌面版使用 [共享界面样式](docs/workagent-ui.css)。左栏显示已加载扩展的视图，右栏提供会话和审批。拖动分界线可以调整面板尺寸，点击分界线上的箭头可以折叠日志或 AI 面板。
+桌面版与 [界面原型](docs/workagent-ui-prototype.html) 共用 [界面样式](docs/workagent-ui.css)。左栏显示已加载扩展的视图，右栏提供会话和审批。拖动分界线可以调整面板尺寸，点击分界线上的箭头可以折叠日志或 AI 面板。
 
 ## 从源码构建
 
@@ -36,3 +36,5 @@ desktop/build.sh
 python3.12 -m workagent doctor --demo --strict
 python3.12 -m unittest discover -s tests -v
 ```
+
+[骨架设计](docs/WorkAgent骨架架构与扩展设计文档.md) · [产品架构](docs/个人工作流Agent架构设计文档.md) · [界面原型](docs/workagent-ui-prototype.html)

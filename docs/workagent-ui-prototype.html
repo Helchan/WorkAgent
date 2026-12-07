@@ -1,0 +1,1632 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WorkAgent 工作台 · 原型</title>
+  <link rel="stylesheet" href="./workagent-ui.css">
+</head>
+<body>
+  <div class="app-shell">
+   <div class="workspace">
+    <div class="left-column">
+      <!-- 1. 菜单栏区 -->
+      <header class="panel menu-bar">
+        <div class="menu-left">
+          <nav class="menu-nav">
+            <div class="menu-wrap">
+              <button class="m-item active" id="viewMenuBtn" onclick="toggleViewMenu(event)">视图 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;margin-left:2px;"><polyline points="6 9 12 15 18 9"/></svg></button>
+              <div class="view-menu" id="viewMenu" onclick="event.stopPropagation()">
+                <div class="vm-grp">预定义视图</div>
+                <button onclick="switchView('workbench', this)">📊 工作台（默认看板）</button>
+                <button onclick="switchView('mr', this)">🔀 MR 视图</button>
+                <button onclick="switchView('capacity', this)">📈 产能视图</button>
+                <div class="vm-grp">运行与自动化</div>
+                <button onclick="switchView('automation', this)">⚡ 自动化规则</button>
+                <div class="vm-grp">AI 视图（动态生成）</div>
+                <button onclick="switchView('ai', this)">✨ 代码量趋势（示例）</button>
+              </div>
+            </div>
+            <button class="m-item" onclick="toggleDrawer('memDrawer')" title="查看与编辑长期记忆（14 条）">记忆库<span class="m-badge">14</span></button>
+            <button class="m-item" onclick="openSettings()">设置</button>
+            <button class="m-item" onclick="openAbout()">关于</button>
+          </nav>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <div class="bell-wrap">
+            <button class="bell-btn" id="bellBtn" onclick="toggleNotif(event)" title="通知中心" aria-label="通知中心">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15.5V10a6 6 0 1 0-12 0v5.5L4.5 18h15z"/><path d="M10 21a2 2 0 0 0 4 0"/></svg>
+              <span class="bell-badge on" id="bellBadge">3</span>
+            </button>
+            <div class="notif-pop" id="notifPop" onclick="event.stopPropagation()">
+              <div class="np-head"><span>🔔 通知中心</span><button class="np-mark" onclick="markAllRead()">全部已读</button></div>
+              <div class="np-list" id="npList"></div>
+              <div class="np-foot"><span>通知渠道：IM 小助手 · 邮件</span><span id="npUnread">3 条未读</span></div>
+            </div>
+          </div>
+          <div class="sso-wrap">
+            <button class="sso-btn" id="ssoBtn" onclick="handleUserClick()">登录</button>
+            <div class="account-menu" id="accountMenu" onclick="event.stopPropagation()">
+              <div class="am-head">
+                <span class="user-avatar" id="amAvatar">H</span>
+                <div class="am-id">
+                  <div class="am-name" id="amName">helchan</div>
+                  <div class="am-sub">已登录 · 凭证有效</div>
+                </div>
+                <span class="am-badge">SSO</span>
+              </div>
+              <div class="am-rows">
+                <div class="am-row"><span>域账号</span><span id="amAccount">—</span></div>
+                <div class="am-row"><span>登录时间</span><span id="amLoginAt">—</span></div>
+                <div class="am-row"><span>凭证过期</span><span id="amExpireAt">—</span></div>
+                <div class="am-row"><span>凭据位置</span><span>加密保险库（本机）</span></div>
+                <div class="am-row"><span>已接入</span><span>邮箱 · 日历 · Bug 平台 · SSO</span></div>
+              </div>
+              <button class="am-item" onclick="openAccountDetail()">🔎 查看账号信息</button>
+              <button class="am-item" onclick="switchAccount()">🔄 切换账号</button>
+              <div class="am-sep"></div>
+              <button class="am-item danger" onclick="logoutAccount()">⏻ 退出登录</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- 3. 内容呈现区 -->
+      <section class="panel" id="canvasPanel">
+        <div class="canvas-header">
+          <div class="canvas-tabs" id="canvasTabs">
+            <button class="ctab active" onclick="switchCanvas('bugs', this)">📊 Bug 分布看板</button>
+            <button class="ctab" onclick="switchCanvas('tests', this)">🧪 测试用例树</button>
+            <button class="ctab" onclick="switchCanvas('browser', this)">🕷️ Playwright 巡检</button>
+          </div>
+          <div class="view-badge" id="viewBadge">📊 工作台</div>
+          <div class="canvas-tools">
+            <button class="btn-sm" id="pinBtn" onclick="togglePin(this)">📌 钉住视图</button>
+            <button class="btn-sm" onclick="showToast('已导出 bug_report_2026w49.csv')">导出 CSV</button>
+          </div>
+        </div>
+        <div class="canvas-body">
+          <div id="view-workbench">
+          <div id="tab-bugs">
+            <div class="widget-card">
+              <div class="widget-title">
+                <span>本周各模块提测 Bug 分布（严重 / 一般）</span>
+                <span style="font-size:11.5px;color:#64748b;font-weight:400;">协议：json:ui-widget</span>
+              </div>
+              <div class="bar-chart">
+                <div class="bar-row"><span>订单中心</span><div class="bar-track"><div class="bar-sev" style="width:20%"></div><div class="bar-gen" style="width:60%"></div></div><span>2 / 8</span></div>
+                <div class="bar-row"><span>支付网关</span><div class="bar-track"><div class="bar-sev" style="width:10%"></div><div class="bar-gen" style="width:30%"></div></div><span>1 / 3</span></div>
+                <div class="bar-row"><span>用户中心</span><div class="bar-track"><div class="bar-sev" style="width:0%"></div><div class="bar-gen" style="width:40%"></div></div><span>0 / 4</span></div>
+              </div>
+            </div>
+            <div class="widget-card">
+              <div class="widget-title">
+                <span>待处理缺陷明细</span>
+                <input type="text" id="bugFilter" placeholder="按模块或关键词筛选..." oninput="filterTable()" style="padding:4px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;font-weight:400;" />
+              </div>
+              <table id="bugTable">
+                <thead><tr><th>单号</th><th>模块</th><th>严重度</th><th>问题描述</th></tr></thead>
+                <tbody>
+                  <tr><td>#4021</td><td>订单中心</td><td><span class="tag tag-high">严重</span></td><td>高并发下重复扣款校验失效</td></tr>
+                  <tr><td>#4025</td><td>订单中心</td><td><span class="tag tag-high">严重</span></td><td>异步退款回调超时未重试</td></tr>
+                  <tr><td>#4030</td><td>支付网关</td><td><span class="tag tag-high">严重</span></td><td>跨境币种汇率小数位截断</td></tr>
+                  <tr><td>#4033</td><td>用户中心</td><td><span class="tag tag-mid">一般</span></td><td>SSO 登录态过期提示文案错乱</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="tab-tests" style="display:none;">
+            <div class="widget-card">
+              <div class="widget-title">
+                <span>Pytest 自动化测试用例树（已按 AGENTS.md 生成）</span>
+                <button class="btn-confirm" onclick="showToast('已写入 tests/test_order_concurrent.py')">写入本地仓库</button>
+              </div>
+              <label class="tree-item"><input type="checkbox" checked /> <code>test_concurrent_deduct_idempotency</code> — 并发重复扣款幂等性校验</label>
+              <label class="tree-item"><input type="checkbox" checked /> <code>test_refund_callback_timeout_retry</code> — 退款回调超时自动补偿重试</label>
+              <label class="tree-item"><input type="checkbox" checked /> <code>test_refund_permission_denied</code> — 非订单所属人越权退款拦截</label>
+            </div>
+          </div>
+
+          <div id="tab-browser" style="display:none;">
+            <div class="widget-card">
+              <div class="widget-title">
+                <span>Playwright SSO 免登巡检结果</span>
+                <span class="tag" style="background:#dcfce7;color:#166534;">统一 SSO 会话复用成功</span>
+              </div>
+              <p style="font-size:13px;color:#475569;margin:0;">已访问 <code>https://test-order.internal.company/</code>，DOM 加载耗时 1.4s，核心下单接口返回 200 OK，无控制台报错。</p>
+            </div>
+          </div>
+          </div>
+
+          <!-- MR 视图 -->
+          <div id="view-mr" style="display:none;">
+            <div class="widget-card">
+              <div class="widget-title"><span>我的 Merge Requests（近 7 天）</span><span style="font-size:11.5px;color:#64748b;font-weight:400;">协议：json:ui-widget</span></div>
+              <table>
+                <thead><tr><th>MR</th><th>标题</th><th>分支</th><th>状态</th><th>+/-</th></tr></thead>
+                <tbody>
+                  <tr><td>!1284</td><td>订单中心：退款回调重试与幂等</td><td>feat/refund-retry</td><td><span class="tag tag-high">待评审</span></td><td>+412 / -86</td></tr>
+                  <tr><td>!1279</td><td>支付网关：汇率小数位修正</td><td>fix/rate-precision</td><td><span class="tag tag-mid">评审中</span></td><td>+96 / -31</td></tr>
+                  <tr><td>!1275</td><td>用户中心：SSO 过期提示文案</td><td>fix/sso-copy</td><td><span class="tag" style="background:#dcfce7;color:#166534;">已合并</span></td><td>+38 / -12</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 产能视图 -->
+          <div id="view-capacity" style="display:none;">
+            <div class="widget-card">
+              <div class="widget-title"><span>团队产能概览（本月）</span><span style="font-size:11.5px;color:#64748b;font-weight:400;">提交次数 / 净增行数</span></div>
+              <table>
+                <thead><tr><th>成员</th><th>提交</th><th>净增行数</th><th>评审通过率</th><th>趋势</th></tr></thead>
+                <tbody>
+                  <tr><td>helchan</td><td>103</td><td>+8,412</td><td>96%</td><td><span class="mini-bars"><i style="height:40%"></i><i style="height:65%"></i><i style="height:52%"></i><i style="height:88%"></i><i style="height:100%"></i></span></td></tr>
+                  <tr><td>zhangsan</td><td>76</td><td>+5,980</td><td>91%</td><td><span class="mini-bars"><i style="height:30%"></i><i style="height:48%"></i><i style="height:70%"></i><i style="height:62%"></i><i style="height:82%"></i></span></td></tr>
+                  <tr><td>lisi</td><td>61</td><td>+4,120</td><td>88%</td><td><span class="mini-bars"><i style="height:55%"></i><i style="height:42%"></i><i style="height:60%"></i><i style="height:58%"></i><i style="height:66%"></i></span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- AI 视图：动态生成的图表（入场动画 + 逐月推进） -->
+          <div id="view-ai" style="display:none;">
+            <div class="widget-card">
+              <div class="widget-title">
+                <span id="aiChartTitle">helchan · 2026 年 1–12 月代码提交量（AI 生成）</span>
+                <button class="btn-sm" onclick="replayAiCharts()">↻ 重播动画</button>
+              </div>
+              <div class="ai-bars" id="aiBars"></div>
+              <div class="ai-axis" id="aiAxis"></div>
+            </div>
+            <div class="widget-card">
+              <div class="widget-title"><span>累计趋势（逐月生长）</span><span style="font-size:11.5px;color:#64748b;font-weight:400;">折线由 1 月推进到当前月</span></div>
+              <svg class="ai-line" id="aiLine" viewBox="0 0 720 180" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="aiAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#2563eb" stop-opacity="0.22"/>
+                    <stop offset="100%" stop-color="#2563eb" stop-opacity="0"/>
+                  </linearGradient>
+                </defs>
+                <path id="aiArea" fill="url(#aiAreaGrad)" d=""></path>
+                <path id="aiPath" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d=""></path>
+                <circle id="aiDot" r="4.5" fill="#2563eb" stroke="#fff" stroke-width="2" cx="0" cy="0" opacity="0"></circle>
+              </svg>
+            </div>
+          </div>
+
+          <!-- 自动化视图：事件触发的规则（状态在网关侧，GUI 只做配置与观测） -->
+          <div id="view-automation" style="display:none;">
+            <div class="widget-card">
+              <div class="widget-title">
+                <span>自动化规则（事件触发 · 常驻网关运行）</span>
+                <div style="display:flex;gap:6px;">
+                  <button class="btn-sm" onclick="showToast('已进入试运行：只记录不通知，可在运行记录中查看命中情况')">🧪 试运行</button>
+                  <button class="btn-sm" onclick="openRuleModal()">＋ 新建规则</button>
+                </div>
+              </div>
+              <table id="ruleTable">
+                <thead><tr><th style="width:56px;">状态</th><th>规则</th><th>触发事件</th><th>动作 / 渠道</th><th>上次触发</th><th>结果</th></tr></thead>
+                <tbody>
+                  <tr>
+                    <td><button class="rule-switch on" onclick="toggleRule(this)" title="启用 / 停用"></button></td>
+                    <td>MR 待评审提醒</td>
+                    <td><code>mr.created</code></td>
+                    <td>通知必选评审人 · IM + 邮件</td>
+                    <td>12-06 10:12:40</td>
+                    <td><span class="tag" style="background:#dcfce7;color:#166534;">已通知 2 人</span></td>
+                  </tr>
+                  <tr>
+                    <td><button class="rule-switch on" onclick="toggleRule(this)" title="启用 / 停用"></button></td>
+                    <td>合码条件检查</td>
+                    <td><code>review.submitted</code></td>
+                    <td>通知合并人 · IM</td>
+                    <td>12-06 09:40:05</td>
+                    <td><span class="tag" style="background:#dcfce7;color:#166534;">条件满足</span></td>
+                  </tr>
+                  <tr>
+                    <td><button class="rule-switch on" onclick="toggleRule(this)" title="启用 / 停用"></button></td>
+                    <td>严重检视意见提醒</td>
+                    <td><code>comment.created</code></td>
+                    <td>通知我 · IM</td>
+                    <td>12-06 08:55:31</td>
+                    <td><span class="tag" style="background:#fef3c7;color:#b45309;">冷却中（剩余 42m）</span></td>
+                  </tr>
+                  <tr>
+                    <td><button class="rule-switch" onclick="toggleRule(this)" title="启用 / 停用"></button></td>
+                    <td>指定作者 MR 打分</td>
+                    <td><code>mr.created</code></td>
+                    <td>提交评审打分（需审批）· —</td>
+                    <td>—</td>
+                    <td><span class="tag" style="background:#f1f5f9;color:#475569;">已停用</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="widget-card">
+              <div class="widget-title"><span>最近运行记录</span><span style="font-size:11.5px;color:#64748b;font-weight:400;">去重键：规则 + 对象 + 状态指纹</span></div>
+              <table>
+                <thead><tr><th>时间</th><th>规则</th><th>对象</th><th>判定</th><th>说明</th></tr></thead>
+                <tbody>
+                  <tr><td>12-06 10:12:40</td><td>MR 待评审提醒</td><td>!1284</td><td><span class="tag" style="background:#dcfce7;color:#166534;">已发送</span></td><td>2 位必选评审均未打分</td></tr>
+                  <tr><td>12-06 10:12:40</td><td>MR 待评审提醒</td><td>!1279</td><td><span class="tag" style="background:#f1f5f9;color:#475569;">跳过</span></td><td>已有评审打分，无需提醒</td></tr>
+                  <tr><td>12-06 10:11:02</td><td>严重检视意见提醒</td><td>!1284#c90</td><td><span class="tag" style="background:#fef3c7;color:#b45309;">抑制</span></td><td>同一意见 30 分钟内已通知</td></tr>
+                  <tr><td>12-06 10:08:55</td><td>合码条件检查</td><td>!1275</td><td><span class="tag" style="background:#dcfce7;color:#166534;">已发送</span></td><td>必选评审齐 + CI 通过</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. 运行日志区（无标题栏；折叠按钮在分界线中央；右键菜单提供复制/搜索/清空） -->
+      <section class="panel log-panel" id="logPanel" oncontextmenu="showLogMenu(event); return false;">
+        <div class="log-search" id="logSearchBar">
+          <input id="logSearchInput" placeholder="搜索日志，Enter 跳下一个..." oninput="onLogSearch(this.value)" onkeydown="onLogSearchKey(event)" />
+          <span class="log-search-count" id="logSearchCount">0/0</span>
+          <button class="log-search-nav" id="logSearchPrev" onclick="jumpToLogHit(false, -1)" title="上一个匹配" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 15 12 9 18 15"/></svg>
+          </button>
+          <button class="log-search-nav" id="logSearchNext" onclick="jumpToLogHit(false, 1)" title="下一个匹配" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <button class="log-search-close" onclick="closeLogSearch()" title="关闭搜索">✕</button>
+        </div>
+        <div class="log-body" id="logBody"></div>
+      </section>
+
+      <!-- 状态栏：只在左栏底部；左端预留，右侧仅邮箱 / 引擎 / 版本号 -->
+      <footer class="status-bar">
+        <span class="sb-spacer"></span>
+        <div class="sb-right">
+          <span class="sb-item ok clickable" data-conn="mail" onclick="showToast('邮箱：已连接（凭证来自本地保险库）')" title="邮箱 · 已连接">
+            <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><polyline points="3 6.5 12 13 21 6.5"/></svg>
+            <span class="sb-dot"></span>
+          </span>
+          <span class="sb-item ok clickable" data-conn="engine" onclick="showToast('引擎健康：CodeAgent serve 模式运行于 127.0.0.1:4096')" title="CodeAgent · serve">
+            <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><line x1="12" y1="2.5" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="21.5" y2="12"/></svg>
+            <span class="sb-dot"></span>
+          </span>
+          <span class="sb-item clickable sb-ver" onclick="openAbout()" title="关于 WorkAgent">v2.10.0</span>
+        </div>
+      </footer>
+    </div>
+
+    <!-- 右侧：全高 AI 对话面板区（会话标题 + ＋新建 + 历史会话浮层） -->
+    <aside class="panel ai-panel">
+      <div class="ai-panel-header">
+        <div class="conv-head">
+          <div class="conv-title-wrap">
+            <div class="conv-title" id="convTitle">V2.4 提测阻塞排查</div>
+            <div class="conv-meta" id="convMeta">2026-12-05 14:32:08 · 2 条消息</div>
+          </div>
+        </div>
+        <div class="conv-actions">
+          <button class="icon-btn" onclick="newSession()" title="新建会话" aria-label="新建会话" style="font-size:16px;line-height:1;">＋</button>
+          <button class="icon-btn" id="histBtn" onclick="toggleHistory(event)" title="历史会话管理" aria-label="历史会话管理">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="chat-scroll" id="chatScroll">
+        <div class="msg user">
+          <div class="msg-meta"><span class="msg-name js-user-name">helchan</span><span class="msg-sep">·</span><span class="msg-time">2026-12-05 14:32:08</span></div>
+          <div class="bubble">统计本周各模块提测 Bug 分布，有阻塞问题帮我起草邮件给张三、李四对齐。</div>
+        </div>
+        <div class="msg agent">
+          <div class="msg-meta"><span class="agent-avatar">WA</span><span class="msg-name">WorkAgent</span><span class="msg-sep">·</span><span class="msg-time">2026-12-05 14:32:49</span></div>
+          <div class="steps-box">
+            <div class="steps-head" onclick="toggleSteps(this)">
+              <span>⚡ 已完成 2 项工具调用 (2.4s)</span>
+              <span>展开/收起 ▾</span>
+            </div>
+            <div class="steps-list">
+              <div>✓ <code>platform_tool.py --bugs</code> (1.6s)</div>
+              <div>✓ <code>mail_tool.py --contacts</code> (0.8s)</div>
+            </div>
+          </div>
+          <div class="bubble">
+            本周共统计到 <strong>18</strong> 个 Bug（严重 3 个），详细图表已呈现在左侧内容区。检测到「订单中心」有 2 个阻塞缺陷，请确认或微调以下邮件内容后发送：
+          </div>
+          <div class="hitl-card" id="hitlCard">
+            <div class="hitl-title"><span>⚠️ 高危审批：发送邮件</span><span>行内可编辑</span></div>
+            <div class="hitl-form">
+              <div><label>收件人</label><input type="text" id="mailTo" value="zhangsan@company.com, lisi@company.com" /></div>
+              <div><label>主题</label><input type="text" id="mailSubject" value="【对齐】订单中心 V2.4 提测阻塞 Bug 排查" /></div>
+              <div><label>正文</label><textarea id="mailBody">张三、李四好：
+本周 V2.4 提测中，订单中心发现 2 个严重阻塞 Bug（#4021、#4025）。建议今天下午 15:00 同步一下定位进展，谢谢！</textarea></div>
+            </div>
+            <div class="hitl-btns">
+              <button class="btn-cancel" onclick="resolveHitl(false)">取消</button>
+              <button class="btn-confirm" onclick="resolveHitl(true)">确认发送</button>
+            </div>
+          </div>
+          <button class="btn-sm" onclick="showToast('已提炼规则写入 lessons_learned.md')">📌 记住这条</button>
+        </div>
+      </div>
+
+      <!-- 历史会话浮层：锚定右上，不占用对话区；每个会话右侧 ⋯（或右键）触发重命名/删除 -->
+      <div class="hist-pop" id="histPop" onclick="event.stopPropagation()">
+        <div class="hp-head">
+          <span>🕘 历史会话 <span class="hp-count" id="hpCount"></span></span>
+          <button class="icon-btn" onclick="closeHistory()" title="关闭" style="width:22px;height:22px;font-size:11px;">✕</button>
+        </div>
+        <div class="hp-search-wrap">
+          <input class="hp-search" id="hpSearch" placeholder="搜索会话标题..." oninput="renderHistory(this.value)" />
+        </div>
+        <div class="hp-list" id="hpList"></div>
+        <div class="hp-foot">
+          <span class="hp-hint">右键会话可快速操作</span>
+          <button class="hp-clear" onclick="openClearAllModal()">清空全部会话</button>
+        </div>
+      </div>
+
+      <!-- 会话行操作菜单（点击 ⋯ / 右键触发，fixed 定位） -->
+      <div class="pop-menu" id="rowMenu" onclick="event.stopPropagation()"></div>
+
+      <div class="composer">
+        <div class="composer-box">
+          <textarea id="chatInput" rows="1" placeholder="向 AI 发送指令（Enter 发送 / Shift+Enter 换行）..." onkeydown="handleComposerKey(event)" oninput="syncSendBtn()"></textarea>
+          <div class="composer-tools">
+            <button class="icon-btn" onclick="toggleCmdMenu(event)" title="命令与快捷指令" aria-label="命令" style="width:26px;height:26px;font-size:16px;line-height:1;margin-right:auto;">＋</button>
+            <button class="model-select" id="modelSelect" onclick="toggleModelMenu(event)" title="选择模型与推理强度">
+              <span class="model-name" id="modelName">CodeAgent v4-1</span>
+              <span class="model-badge" id="modelBadge">serve</span>
+              <span class="model-effort" id="modelEffort">Max
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </span>
+            </button>
+            <button class="action-icon-btn" id="actionBtn" title="发送" onclick="handleAction()">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+   </div>
+
+  </div>
+
+  <!-- 记忆库抽屉 -->
+  <aside class="drawer" id="memDrawer">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="font-size:14.5px;">🧠 长期记忆库 (lessons_learned.md)</strong>
+      <button class="btn-cancel" onclick="toggleDrawer('memDrawer')">关闭</button>
+    </div>
+    <textarea>## 研发与测试规范
+1. 自动化测试统一使用 Pytest + @allure 装饰器，禁止使用 unittest。
+2. 修改业务代码后必须先跑通对应单测再汇报。
+
+## 内部环境映射
+- 测试环境：https://test-order.internal.company/</textarea>
+    <button class="btn-confirm" onclick="showToast('记忆已保存，下轮对话生效');toggleDrawer('memDrawer')">保存记忆</button>
+  </aside>
+
+  <!-- SSO 登录弹窗 -->
+  <div class="modal-mask" id="ssoModal">
+    <div class="modal-box">
+      <h3 id="ssoModalTitle" style="margin:0 0 6px;font-size:15.5px;">🔐 企业内网 SSO 统一认证</h3>
+      <p style="margin:0 0 12px;font-size:12px;color:#64748b;">认证成功后，Cookie / Token 将加密写入本地凭证保险库（AES-256-GCM），主密钥存于系统密钥环并绑定本机指纹；文件被拷到其他机器也无法解密。邮箱、Bug 平台、内部网站与 Playwright 巡检共用这份登录态。</p>
+      <div style="margin-bottom:8px;">
+        <label style="font-size:12px;color:#64748b;display:block;margin-bottom:2px;">域账号 / 工号</label>
+        <input type="text" id="ssoUser" value="helchan" style="width:100%;padding:7px;border:1px solid var(--border);border-radius:6px;" />
+      </div>
+      <div style="margin-bottom:10px;">
+        <label style="font-size:12px;color:#64748b;display:block;margin-bottom:2px;">密码（不落盘，仅用于换取凭证）</label>
+        <input type="password" id="ssoPass" value="••••••••" style="width:100%;padding:7px;border:1px solid var(--border);border-radius:6px;" />
+      </div>
+      <label style="display:flex;align-items:flex-start;gap:7px;font-size:11.5px;color:#475569;margin-bottom:12px;cursor:pointer;">
+        <input type="checkbox" id="ssoRemember" checked style="margin-top:2px;" />
+        <span>加密保存登录态并与本机绑定（换机不可解密）；不保存账号密码</span>
+      </label>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button class="btn-cancel" onclick="closeSsoModal()">取消</button>
+        <button class="btn-send" id="ssoSubmitBtn" onclick="submitSso()">登录并同步凭证</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 需求转用例弹窗 -->
+  <div class="modal-mask" id="reqModal">
+    <div class="modal-box">
+      <h3 style="margin:0 0 10px;font-size:15px;">🧪 需求单转测试用例</h3>
+      <div style="margin-bottom:8px;"><label style="font-size:12px;color:#64748b;">需求单号或 URL</label><input type="text" id="reqIdInput" value="REQ-2026-8842" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px;" /></div>
+      <div style="margin-bottom:12px;"><label style="font-size:12px;color:#64748b;">关注维度</label><input type="text" id="reqFocusInput" value="重点覆盖并发幂等与越权校验" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px;" /></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn-cancel" onclick="closeReqModal()">取消</button><button class="btn-send" onclick="submitReqModal()">生成用例</button></div>
+    </div>
+  </div>
+  <!-- 关于弹窗 -->
+  <div class="modal-mask" id="aboutModal">
+    <div class="modal-box">
+      <h3 style="margin:0 0 8px;font-size:15px;">WorkAgent</h3>
+      <p style="margin:0 0 10px;font-size:12px;color:#64748b;line-height:1.7;">个人研发与测试工作台 · 基于内部 CodeAgent 引擎的 GUI 增强层。<br>所有数据与凭证均保存在本机，服务仅监听 <code>127.0.0.1</code>。</p>
+      <div style="font-size:11.5px;color:#94a3b8;line-height:1.8;margin-bottom:14px;">
+        版本：v2.10.0（原型）<br>
+        引擎：CodeAgent · serve 模式 · 127.0.0.1:4096<br>
+        会话存储：~/.workagent/sessions/<br>
+        凭证保险库：~/.workagent/vault/（AES-256-GCM · 机器绑定）
+      </div>
+      <div style="display:flex;justify-content:flex-end;">
+        <button class="btn-send" onclick="closeAbout()">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 系统设置弹窗 -->
+  <div class="modal-mask" id="settingsModal">
+    <div class="modal-box">
+      <h3 style="margin:0 0 8px;font-size:15px;">⚙️ 系统设置</h3>
+      <div style="margin-bottom:8px;">
+        <label style="font-size:12px;color:#64748b;display:block;margin-bottom:3px;">运行日志保留行数</label>
+        <input type="number" id="setLogRetention" min="50" max="5000" step="50" value="500" style="width:100%;padding:7px;border:1px solid var(--border);border-radius:6px;font-size:13px;" />
+      </div>
+      <p style="margin:0 0 14px;font-size:11.5px;color:#94a3b8;line-height:1.6;">默认 500 行，超出后自动丢弃最早的日志。日志区不再提供清空按钮，可在日志区右键选择「清空日志」。</p>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button class="btn-cancel" onclick="closeSettings()">取消</button>
+        <button class="btn-send" onclick="saveSettings()">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 会话操作弹窗（重命名 / 清空 / 删除） -->
+  <div class="modal-mask" id="convModal">
+    <div class="modal-box">
+      <h3 id="cmTitle" style="margin:0 0 6px;font-size:15px;">重命名会话</h3>
+      <p id="cmDesc" style="margin:0 0 10px;font-size:12px;color:#64748b;"></p>
+      <input type="text" id="cmInput" style="width:100%;padding:7px;border:1px solid var(--border);border-radius:6px;margin-bottom:12px;font-size:13px;" />
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button class="btn-cancel" onclick="closeConvModal()">取消</button>
+        <button class="btn-send" id="cmOk" onclick="confirmConvModal()">保存</button>
+      </div>
+    </div>
+  </div>
+  <!-- 3 条可拖拽分界线：左右分栏 / 运行日志区 / 输入区 -->
+  <div class="sz sz-v" id="szV" title="拖动调整左右分栏宽度"></div>
+  <div class="sz sz-h" id="szLog" title="拖动调整运行日志区高度"></div>
+  <div class="sz sz-h" id="szComposer"></div>
+
+  <!-- 折叠按钮：日志（水平分界线中央）/ AI 面板（垂直分界线中央） -->
+  <button class="panel-toggle" id="logToggle" onclick="toggleLogs()" oncontextmenu="showLogMenu(event); return false;">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+  </button>
+  <button class="panel-toggle" id="aiToggle" onclick="toggleAiPanel()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>
+  </button>
+
+  <!-- 模型选择菜单 -->
+  <div class="pop-menu model-menu" id="modelMenu" onclick="event.stopPropagation()">
+    <div class="grp">引擎模型（来自 CodeAgent 配置）</div>
+    <button onclick="setModel('CodeAgent v4-1', 'serve')">CodeAgent v4-1<span style="color:#94a3b8;font-size:11px;"> · 默认</span></button>
+    <button onclick="setModel('CodeAgent v4-1-flash', 'serve')">CodeAgent v4-1-flash<span style="color:#94a3b8;font-size:11px;"> · 快速</span></button>
+    <button onclick="setModel('CodeAgent v4-1-pro', 'serve')">CodeAgent v4-1-pro<span style="color:#94a3b8;font-size:11px;"> · 复杂任务</span></button>
+    <div class="sep"></div>
+    <div class="grp">推理强度</div>
+    <button onclick="setEffort('Fast')">Fast</button>
+    <button onclick="setEffort('Balanced')">Balanced</button>
+    <button onclick="setEffort('Max')">Max</button>
+  </div>
+
+  <!-- 命令面板（输入框 ＋ / 斜杠唤起） -->
+  <div class="cmd-menu" id="cmdMenu" onclick="event.stopPropagation()">
+    <div class="cmd-grp">快捷指令（手动触发）</div>
+    <button class="cmd-item" onclick="runCmd('daily')">
+      <span class="cmd-ico">📅</span>
+      <span class="cmd-body"><span class="cmd-title">/daily-sync 今日早报</span><span class="cmd-desc">汇总未读邮件、今日日程与名下 Bug</span></span>
+    </button>
+    <button class="cmd-item" onclick="runCmd('gentest')">
+      <span class="cmd-ico">🧪</span>
+      <span class="cmd-body"><span class="cmd-title">/gen-test 需求转用例</span><span class="cmd-desc">填需求单号，生成用例并写入 tests/</span></span>
+    </button>
+    <button class="cmd-item" onclick="runCmd('patrol')">
+      <span class="cmd-ico">🕷️</span>
+      <span class="cmd-body"><span class="cmd-title">/patrol 核心页面巡检</span><span class="cmd-desc">Playwright 复用统一 SSO 巡检并留存截图</span></span>
+    </button>
+    <button class="cmd-item" onclick="runCmd('diff')">
+      <span class="cmd-ico">🔍</span>
+      <span class="cmd-body"><span class="cmd-title">/cover-diff 补齐单测</span><span class="cmd-desc">分析本地 Git Diff 并补齐 Pytest 用例</span></span>
+    </button>
+    <div class="cmd-grp">自动化（事件触发）</div>
+    <button class="cmd-item" onclick="closeCmdMenu(); switchView('automation', null); closeHistory();">
+      <span class="cmd-ico">⚡</span>
+      <span class="cmd-body"><span class="cmd-title">管理自动化规则</span><span class="cmd-desc">新建、启停规则并查看运行记录</span></span>
+    </button>
+  </div>
+
+  <!-- 新建自动化规则弹窗（仅示意四段式：触发器 / 条件 / 动作 / 渠道） -->
+  <div class="modal-mask" id="ruleModal">
+    <div class="modal-box" style="width:460px;">
+      <h3 style="margin:0 0 4px;font-size:15px;">新建自动化规则</h3>
+      <p style="margin:0 0 12px;font-size:11.5px;color:#94a3b8;">规则保存后由网关常驻执行；通知类动作需声明去重与频率策略。</p>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <div><label style="font-size:12px;color:#64748b;">① 触发器</label><input value="mr.created" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px;font-size:12.5px;" /></div>
+        <div><label style="font-size:12px;color:#64748b;">② 过滤条件</label><input value="author = me" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px;font-size:12.5px;" /></div>
+        <div><label style="font-size:12px;color:#64748b;">③ 动作</label><input value="notify(required_reviewers)" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px;font-size:12.5px;" /></div>
+        <div><label style="font-size:12px;color:#64748b;">④ 渠道</label><input value="im, mail" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:6px;font-size:12.5px;" /></div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+        <button class="btn-cancel" onclick="closeRuleModal()">取消</button>
+        <button class="btn-send" onclick="saveRule()">保存规则</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 日志右键菜单 -->
+  <div class="pop-menu" id="logMenu" oncontextmenu="return false;">
+    <button onclick="copyLogSelection()">📋 复制选中</button>
+    <button onclick="copyAllLogs()">📄 复制全部</button>
+    <div class="sep"></div>
+    <button onclick="openLogSearch()">🔍 搜索日志</button>
+    <div class="sep"></div>
+    <button class="danger" onclick="clearLogs()">🗑 清空日志</button>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let isGenerating = false, genTimer = null;
+    const SEND_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>';
+    const STOP_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>';
+
+    function setMenu(btn) { document.querySelectorAll('.m-item').forEach(b => b.classList.remove('active')); btn.classList.add('active'); }
+    function toggleSteps(el) { const l = el.nextElementSibling; l.style.display = l.style.display === 'none' ? 'flex' : 'none'; }
+    function switchCanvas(tab, btn) {
+      document.querySelectorAll('.ctab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      ['bugs', 'tests', 'browser'].forEach(id => { document.getElementById('tab-' + id).style.display = id === tab ? 'block' : 'none'; });
+    }
+    function togglePin(btn) { btn.classList.toggle('pinned'); btn.innerText = btn.classList.contains('pinned') ? '📌 已钉住' : '📌 钉住视图'; }
+    function filterTable() {
+      const q = document.getElementById('bugFilter').value.toLowerCase();
+      document.querySelectorAll('#bugTable tbody tr').forEach(tr => { tr.style.display = tr.innerText.toLowerCase().includes(q) ? '' : 'none'; });
+    }
+    function resolveHitl(ok) {
+      const card = document.getElementById('hitlCard');
+      if (ok) {
+        const to = document.getElementById('mailTo').value;
+        card.outerHTML = '<div class="hitl-done">✓ 已按微调后内容发送至：' + to + '</div>';
+        appendLog('ok', '[HITL] 用户确认并微调 Payload -> mail_tool.py 执行成功');
+      } else {
+        card.outerHTML = '<div class="hitl-done" style="background:#f1f5f9;border-color:#cbd5e1;color:#475569;">已取消发送，已通知 CodeAgent 引擎。</div>';
+        appendLog('warn', '[HITL] 用户取消 SEND_EMAIL 操作');
+      }
+    }
+    function runAutoTask(name, desc) { appendLog('info', '[AutoTask] 触发快捷任务：' + name); appendChat('agent', desc); }
+    /* ============ 会话管理：新建 / 切换 / 重命名 / 清空消息 / 删除 / 清空全部 ============ */
+    let currentUser = 'helchan';
+    let activeSessionId = 's1';
+    let menuSessionId = null;
+    const chatBox = document.getElementById('chatScroll');
+    let HOME_CHAT = chatBox.innerHTML;
+    const histBtn = document.getElementById('histBtn');
+    const histPop = document.getElementById('histPop');
+    const rowMenu = document.getElementById('rowMenu');
+
+    let sessions = [
+      { id: 's1', title: 'V2.4 提测阻塞排查', group: '今天', time: '2026-12-05 14:32:08', count: 6 },
+      { id: 's2', title: '邮箱晨读与日程对齐', group: '今天', time: '2026-12-05 09:12:44', count: 4 },
+      { id: 's3', title: 'REQ-2026-8842 用例生成', group: '昨天', time: '2026-12-04 18:40:12', count: 8 },
+      { id: 's4', title: '支付网关回归巡检', group: '昨天', time: '2026-12-04 15:05:37', count: 5 },
+      { id: 's5', title: 'SSO 登录超时排障', group: '更早', time: '2026-12-03 11:26:03', count: 12 }
+    ];
+
+    function esc(str) {
+      return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function nowFull() {
+      const d = new Date();
+      const p = n => String(n).padStart(2, '0');
+      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+    }
+    function stripTags(html) { return String(html).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(); }
+
+    /* 历史会话浮层列表 */
+    function renderHistory(q) {
+      q = (q || '').trim().toLowerCase();
+      const list = document.getElementById('hpList');
+      const groups = ['今天', '昨天', '更早'];
+      const matched = sessions.filter(s => !q || s.title.toLowerCase().includes(q));
+      document.getElementById('hpCount').innerText = matched.length + ' / ' + sessions.length;
+      if (!matched.length) {
+        list.innerHTML = '<div class="hp-none">' + (sessions.length ? '没有匹配的会话' : '暂无会话，点击右上角 ＋ 新建') + '</div>';
+        return;
+      }
+      let html = '';
+      groups.forEach(g => {
+        const items = matched.filter(s => s.group === g);
+        if (!items.length) return;
+        html += '<div class="hp-group">' + g + '</div>';
+        items.forEach(s => {
+          html += '<div class="hp-item' + (s.id === activeSessionId ? ' active' : '') + '"'
+            + ' onclick="openSession(\'' + s.id + '\')"'
+            + ' oncontextmenu="showRowMenuAt(event, \'' + s.id + '\'); return false;">'
+            + '<div class="hp-main"><div class="hp-title">' + esc(s.title) + '</div>'
+            + '<div class="hp-time">' + esc(s.time) + '</div></div>'
+            + '<button class="hp-more" title="重命名 / 删除" onclick="showRowMenu(event, \'' + s.id + '\', this)">⋯</button>'
+            + '</div>';
+        });
+      });
+      list.innerHTML = html;
+    }
+
+    function emptyChat(html) { chatBox.innerHTML = '<div class="chat-empty">' + html + '</div>'; }
+    function syncHeader(s) {
+      document.getElementById('convTitle').innerText = s ? s.title : '未选择会话';
+      document.getElementById('convMeta').innerText = s ? (s.time + ' · ' + s.count + ' 条消息') : '点击右上角 ＋ 新建会话';
+    }
+    function openSession(id, silent) {
+      const s = sessions.find(x => x.id === id);
+      if (!s) return;
+      activeSessionId = id;
+      syncHeader(s);
+      if (id === 's1') { chatBox.innerHTML = HOME_CHAT; }
+      else { emptyChat('<span class="big">🗂</span>「' + esc(s.title) + '」的历史消息<br><span style="font-size:11.5px;">（原型仅演示主会话内容）</span>'); }
+      renderHistory(document.getElementById('hpSearch').value);
+      appendLog('info', '[Gateway] 切换会话：' + s.title + '（' + s.count + ' 条消息）');
+      if (!silent) { showToast('已切换：' + s.title); closeHistory(); }
+    }
+    function newSession() {
+      const id = 's' + Date.now();
+      sessions.unshift({ id: id, title: '未命名会话', group: '今天', time: nowFull(), count: 0 });
+      activeSessionId = id;
+      syncHeader(sessions[0]);
+      emptyChat('<span class="big">✨</span>新的会话已创建<br><span style="font-size:11.5px;">在下方输入框发送第一条指令</span>');
+      renderHistory(document.getElementById('hpSearch').value);
+      closeHistory();
+      appendLog('info', '[Gateway] POST /session -> 新会话已创建（独立上下文，不继承历史）');
+      showToast('已新建会话');
+    }
+
+    /* 会话行操作菜单：点击 ⋯ 或右键触发 */
+    function rowMenuHTML(id) {
+      return '<button onclick="openRenameModal(\'' + id + '\')">✏️ 重命名</button>'
+        + '<button onclick="openClearModal(\'' + id + '\')">🧹 清空消息</button>'
+        + '<div class="sep"></div>'
+        + '<button class="danger" onclick="openDeleteModal(\'' + id + '\')">🗑 删除会话</button>';
+    }
+    function placeRowMenu(id, x, y) {
+      menuSessionId = id;
+      rowMenu.innerHTML = rowMenuHTML(id);
+      rowMenu.classList.add('open');
+      const w = rowMenu.offsetWidth, h = rowMenu.offsetHeight;
+      rowMenu.style.left = Math.max(8, Math.min(x, window.innerWidth - w - 8)) + 'px';
+      rowMenu.style.top = Math.max(8, Math.min(y, window.innerHeight - h - 8)) + 'px';
+    }
+    function showRowMenu(e, id, el) {
+      e.stopPropagation();
+      const r = el.getBoundingClientRect();
+      placeRowMenu(id, r.right - 136, r.bottom + 4);
+    }
+    function showRowMenuAt(e, id) {
+      e.preventDefault();
+      e.stopPropagation();
+      placeRowMenu(id, e.clientX, e.clientY);
+    }
+    function closeRowMenu() { rowMenu.classList.remove('open'); }
+
+    /* 历史会话浮层开关 */
+    function toggleHistory(e) {
+      if (e) e.stopPropagation();
+      const open = !histPop.classList.contains('open');
+      histPop.classList.toggle('open', open);
+      histBtn.classList.toggle('on', open);
+      closeRowMenu();
+      if (open) {
+        renderHistory(document.getElementById('hpSearch').value);
+        document.getElementById('hpSearch').focus();
+      }
+    }
+    function closeHistory() {
+      histPop.classList.remove('open');
+      histBtn.classList.remove('on');
+      closeRowMenu();
+    }
+
+    /* 会话操作弹窗（重命名 / 清空消息 / 删除 / 清空全部） */
+    let convModalMode = 'rename';
+    let convTargetId = null;
+    function closeConvModal() { document.getElementById('convModal').classList.remove('open'); }
+    function openRenameModal(id) {
+      closeRowMenu();
+      const s = sessions.find(x => x.id === id);
+      if (!s) return;
+      convModalMode = 'rename'; convTargetId = id;
+      document.getElementById('cmTitle').innerText = '重命名会话';
+      document.getElementById('cmDesc').innerText = '标题仅保存在本地会话库，用于检索与区分工作场景。';
+      const inp = document.getElementById('cmInput');
+      inp.style.display = 'block'; inp.value = s.title;
+      const ok = document.getElementById('cmOk');
+      ok.innerText = '保存'; ok.className = 'btn-send';
+      document.getElementById('convModal').classList.add('open');
+      setTimeout(() => { inp.focus(); inp.select(); }, 30);
+    }
+    function openDeleteModal(id) {
+      closeRowMenu();
+      const s = sessions.find(x => x.id === id);
+      if (!s) return;
+      convModalMode = 'delete'; convTargetId = id;
+      document.getElementById('cmTitle').innerText = '删除会话';
+      document.getElementById('cmDesc').innerText = '「' + s.title + '」及其 ' + s.count + ' 条消息将被永久删除（含本地会话文件），不可恢复。';
+      document.getElementById('cmInput').style.display = 'none';
+      const ok = document.getElementById('cmOk');
+      ok.innerText = '删除'; ok.className = 'btn-danger';
+      document.getElementById('convModal').classList.add('open');
+    }
+    function openClearModal(id) {
+      closeRowMenu();
+      const s = sessions.find(x => x.id === id);
+      if (!s) return;
+      convModalMode = 'clear'; convTargetId = id;
+      document.getElementById('cmTitle').innerText = '清空会话消息';
+      document.getElementById('cmDesc').innerText = '仅清空「' + s.title + '」的消息记录，保留会话本身；左侧画布与长期记忆不受影响。';
+      document.getElementById('cmInput').style.display = 'none';
+      const ok = document.getElementById('cmOk');
+      ok.innerText = '清空'; ok.className = 'btn-danger';
+      document.getElementById('convModal').classList.add('open');
+    }
+    function openClearAllModal() {
+      closeRowMenu();
+      if (!sessions.length) { showToast('暂无会话可清空'); return; }
+      convModalMode = 'clearall'; convTargetId = null;
+      document.getElementById('cmTitle').innerText = '清空全部会话';
+      document.getElementById('cmDesc').innerText = '将删除全部 ' + sessions.length + ' 个会话及其消息（含本地会话文件与归档索引），不可恢复。';
+      document.getElementById('cmInput').style.display = 'none';
+      const ok = document.getElementById('cmOk');
+      ok.innerText = '全部清空'; ok.className = 'btn-danger';
+      document.getElementById('convModal').classList.add('open');
+    }
+    function confirmConvModal() {
+      if (convModalMode === 'clearall') {
+        const n = sessions.length;
+        sessions = [];
+        activeSessionId = null;
+        syncHeader(null);
+        emptyChat('<span class="big">🗂</span>暂无会话<br><span style="font-size:11.5px;">点击右上角 ＋ 新建会话</span>');
+        appendLog('warn', '[Session] 已清空全部会话（' + n + ' 个）');
+        showToast('全部会话已清空');
+        closeConvModal();
+        closeHistory();
+        renderHistory(document.getElementById('hpSearch').value);
+        return;
+      }
+      const s = sessions.find(x => x.id === convTargetId);
+      if (!s) { closeConvModal(); return; }
+      if (convModalMode === 'rename') {
+        const v = document.getElementById('cmInput').value.trim();
+        if (!v) { showToast('会话标题不能为空'); return; }
+        s.title = v;
+        if (s.id === activeSessionId) syncHeader(s);
+        appendLog('info', '[Session] 会话重命名为：' + v);
+        showToast('已重命名');
+      } else if (convModalMode === 'delete') {
+        sessions = sessions.filter(x => x.id !== convTargetId);
+        appendLog('warn', '[Session] 已删除会话：' + s.title + '（含 ' + s.count + ' 条消息）');
+        if (s.id === activeSessionId) {
+          if (sessions.length) { openSession(sessions[0].id, true); }
+          else { activeSessionId = null; syncHeader(null); emptyChat('<span class="big">🗂</span>暂无会话<br><span style="font-size:11.5px;">点击右上角 ＋ 新建会话</span>'); }
+        }
+        showToast('会话已删除');
+      } else if (convModalMode === 'clear') {
+        s.count = 0; s.time = nowFull();
+        if (s.id === activeSessionId) {
+          syncHeader(s);
+          emptyChat('<span class="big">🧹</span>已清空本会话消息<br><span style="font-size:11.5px;">画布与记忆库内容不受影响</span>');
+        }
+        appendLog('warn', '[Session] 已清空会话消息：' + s.title);
+        showToast('消息已清空');
+      }
+      closeConvModal();
+      renderHistory(document.getElementById('hpSearch').value);
+    }
+
+    function setGenerating(running) {
+      isGenerating = running;
+      const btn = document.getElementById('actionBtn');
+      btn.classList.toggle('stopping', running);
+      btn.title = running ? '停止' : '发送';
+      btn.innerHTML = running ? STOP_ICON : SEND_ICON;
+    }
+    /* 模型与推理强度选择 */
+    let modelState = { model: 'CodeAgent v4-1', badge: 'serve', effort: 'Max' };
+    function toggleModelMenu(e) {
+      if (e) e.stopPropagation();
+      const m = document.getElementById('modelMenu');
+      const open = !m.classList.contains('open');
+      closeLogMenu(); closeRowMenu();
+      m.classList.toggle('open', open);
+      if (open) {
+        const r = document.getElementById('modelSelect').getBoundingClientRect();
+        const w = m.offsetWidth, h = m.offsetHeight;
+        m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+        m.style.top = Math.max(8, r.top - h - 8) + 'px';
+      }
+    }
+    function closeModelMenu() { document.getElementById('modelMenu').classList.remove('open'); }
+    function renderModelState() {
+      document.getElementById('modelName').innerText = modelState.model;
+      document.getElementById('modelBadge').innerText = modelState.badge;
+      document.getElementById('modelEffort').innerHTML = modelState.effort +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
+    }
+    function setModel(name, badge) {
+      modelState.model = name; modelState.badge = badge;
+      renderModelState(); closeModelMenu();
+      appendLog('info', '[Gateway] 模型切换为 ' + name + '（' + modelState.effort + '）');
+      showToast('已切换模型：' + name);
+    }
+    function setEffort(v) {
+      modelState.effort = v;
+      renderModelState(); closeModelMenu();
+      appendLog('info', '[Gateway] 推理强度设置为 ' + v);
+      showToast('推理强度：' + v);
+    }
+
+    function handleComposerKey(e) {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleAction(); return; }
+      if (e.key === '/' && !document.getElementById('chatInput').value) { e.preventDefault(); toggleCmdMenu(); }
+      if (e.key === 'Escape') closeCmdMenu();
+    }
+    function syncSendBtn() {
+      const inp = document.getElementById('chatInput');
+      document.getElementById('actionBtn').classList.toggle('disabled', !isGenerating && !inp.value.trim());
+    }
+    function handleAction() {
+      if (isGenerating) {
+        clearTimeout(genTimer);
+        setGenerating(false);
+        appendLog('warn', '[Gateway] POST /session/abort -> 已中断当前推理');
+        showToast('已停止生成');
+        return;
+      }
+      const inp = document.getElementById('chatInput');
+      const q = inp.value.trim();
+      if (!q) return;
+      if (!activeSessionId) newSession();   // 无会话时自动开一个，避免消息无处归属
+      appendChat('user', q);
+      inp.value = '';
+      syncSendBtn();
+      setGenerating(true);
+      appendLog('info', '[CodeAgent] 接收指令：' + q);
+      genTimer = setTimeout(() => {
+        appendChat('agent', '收到「' + q + '」，正在调用工具处理并在左侧内容区更新结果。');
+        setGenerating(false);
+        syncSendBtn();
+      }, 1500);
+    }
+    function bumpActiveSession(text) {
+      const s = sessions.find(x => x.id === activeSessionId);
+      if (!s) return;
+      s.count += 1;
+      s.time = nowFull();
+      syncHeader(s);
+      renderHistory(document.getElementById('hpSearch').value);
+    }
+    function appendChat(role, text) {
+      const box = document.getElementById('chatScroll');
+      if (box.querySelector('.chat-empty')) box.innerHTML = '';
+      const div = document.createElement('div');
+      div.className = 'msg ' + role;
+      const meta = role === 'user'
+        ? '<div class="msg-meta"><span class="msg-name js-user-name">' + esc(currentUser) + '</span><span class="msg-sep">·</span><span class="msg-time">' + nowFull() + '</span></div>'
+        : '<div class="msg-meta"><span class="agent-avatar">WA</span><span class="msg-name">WorkAgent</span><span class="msg-sep">·</span><span class="msg-time">' + nowFull() + '</span></div>';
+      div.innerHTML = meta + '<div class="bubble">' + text + '</div>';
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+      bumpActiveSession(text);
+    }
+    /* ============ 运行日志：无标题栏 / 自动保留 N 行 / 右键复制·搜索·清空 ============ */
+    let LOG_RETENTION = 500;
+    let logEntries = [
+      { cls: 'log-info', time: '02:02:01', text: '[Gateway] Session hook injected 14 rules from ~/.my-agent-memory/' },
+      { cls: 'log-info', time: '02:02:02', text: '[CodeAgent] bash: python3 ~/agent-tools/platform_tool.py --bugs --week current' },
+      { cls: 'log-ok', time: '02:02:04', text: '[StreamParser] Intercepted json:ui-widget (id=bug_dist_2026w49) -> 渲染至内容呈现区' },
+      { cls: 'log-warn', time: '02:02:05', text: '[HITL] Suspended SEND_EMAIL (req_20261204_001), 等待右侧 AI 面板人工确认...' }
+    ];
+    let logQuery = '';
+    let logHitIndex = -1;
+    const CHEV_DOWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
+    const CHEV_UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 15 12 9 18 15"/></svg>';
+    const CHEV_RIGHT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>';
+    const CHEV_LEFT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 6 9 12 15 18"/></svg>';
+
+    function escapeRegExp(str) { return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+    function logLineHTML(e) {
+      let text = esc(e.text);
+      if (logQuery) {
+        const re = new RegExp('(' + escapeRegExp(esc(logQuery)) + ')', 'gi');
+        text = text.replace(re, '<mark class="log-hit">$1</mark>');
+      }
+      return '<div class="log-line"><span class="' + e.cls + '">[' + e.time + ']</span> ' + text + '</div>';
+    }
+    function renderLogs() {
+      const box = document.getElementById('logBody');
+      box.innerHTML = logEntries.length
+        ? logEntries.map(logLineHTML).join('')
+        : '<div class="log-empty">暂无日志（右键可复制 / 搜索 / 清空，或在「系统设置」中调整保留行数）</div>';
+      updateLogSearchCount();
+    }
+    function updateLogSearchCount() {
+      const el = document.getElementById('logSearchCount');
+      if (!el) return;
+      const hits = document.querySelectorAll('#logBody mark.log-hit');
+      el.innerText = logQuery && hits.length ? (logHitIndex + 1) + '/' + hits.length : '0/0';
+      const prev = document.getElementById('logSearchPrev');
+      const next = document.getElementById('logSearchNext');
+      if (prev && next) { prev.disabled = !hits.length; next.disabled = !hits.length; }
+    }
+    function appendLog(type, text) {
+      const cls = type === 'ok' ? 'log-ok' : type === 'warn' ? 'log-warn' : 'log-info';
+      const ts = new Date().toTimeString().slice(0, 8);
+      logEntries.push({ cls: cls, time: ts, text: text });
+      if (logEntries.length > LOG_RETENTION) logEntries = logEntries.slice(-LOG_RETENTION);
+      renderLogs();
+      const box = document.getElementById('logBody');
+      box.scrollTop = box.scrollHeight;
+    }
+    function clearLogs() {
+      logEntries = [];
+      logQuery = '';
+      logHitIndex = -1;
+      document.getElementById('logSearchInput').value = '';
+      document.getElementById('logSearchBar').classList.remove('open');
+      renderLogs();
+      closeLogMenu();
+      showToast('运行日志已清空');
+    }
+
+    /* ============ 命令面板（手动快捷指令收进输入框） ============ */
+    function toggleCmdMenu(e) {
+      if (e) e.stopPropagation();
+      const m = document.getElementById('cmdMenu');
+      const open = !m.classList.contains('open');
+      closeViewMenu(); closeAccountMenu();
+      m.classList.toggle('open', open);
+      if (open) {
+        const r = document.getElementById('chatInput').closest('.composer-box').getBoundingClientRect();
+        const w = m.offsetWidth, h = m.offsetHeight;
+        m.style.left = Math.max(8, Math.min(r.left + 8, window.innerWidth - w - 8)) + 'px';
+        m.style.top = Math.max(8, r.top - h - 8) + 'px';
+      }
+    }
+    function closeCmdMenu() { document.getElementById('cmdMenu').classList.remove('open'); }
+    function runCmd(kind) {
+      closeCmdMenu();
+      if (kind === 'gentest') { openReqModal(); return; }
+      const map = {
+        daily: ['/daily-sync', '已触发 /daily-sync：汇总未读邮件、今日日程与名下 Bug'],
+        patrol: ['/patrol', '已启动 Playwright 复用统一 SSO 会话巡检测试环境'],
+        diff: ['/cover-diff', '正在分析本地 Git Diff 并补齐 Pytest 用例']
+      };
+      const [cmd, desc] = map[kind] || ['/help', '未知命令'];
+      appendLog('info', '[Command] ' + cmd);
+      appendChat('agent', desc);
+    }
+
+    /* ============ 通知中心 ============ */
+    const NOTIFS = [
+      { id: 'n1', unread: true, title: '你提交的 !1284 有 2 位必选评审未打分', meta: 'MR 待评审提醒 · IM 小助手 · 12-06 10:12:40' },
+      { id: 'n2', unread: true, title: '!1275 合码条件已满足，可通知合并人', meta: '合码条件检查 · IM 小助手 · 12-06 09:40:05' },
+      { id: 'n3', unread: true, title: '!1284 新增一条严重检视意见', meta: '严重检视意见提醒 · 邮件 · 12-06 08:55:31' }
+    ];
+    function toggleNotif(e) {
+      if (e) e.stopPropagation();
+      const pop = document.getElementById('notifPop');
+      const open = !pop.classList.contains('open');
+      closeAccountMenu(); closeViewMenu();
+      pop.classList.toggle('open', open);
+      document.getElementById('bellBtn').classList.toggle('on', open);
+      if (open) renderNotifs();
+    }
+    function closeNotif() {
+      document.getElementById('notifPop').classList.remove('open');
+      document.getElementById('bellBtn').classList.remove('on');
+    }
+    function renderNotifs() {
+      document.getElementById('npList').innerHTML = NOTIFS.map(function (n) {
+        return '<div class="np-item' + (n.unread ? ' unread' : '') + '" onclick="openNotif(\'' + n.id + '\')">'
+          + '<span class="np-dot' + (n.unread ? '' : ' read') + '"></span>'
+          + '<div class="np-body"><div class="np-title">' + esc(n.title) + '</div>'
+          + '<div class="np-meta">' + esc(n.meta) + '</div></div></div>';
+      }).join('');
+      const unread = NOTIFS.filter(function (n) { return n.unread; }).length;
+      const badge = document.getElementById('bellBadge');
+      badge.innerText = String(unread);
+      badge.classList.toggle('on', unread > 0);
+      document.getElementById('npUnread').innerText = unread + ' 条未读';
+    }
+    function openNotif(id) {
+      const n = NOTIFS.find(function (x) { return x.id === id; });
+      if (n) { n.unread = false; renderNotifs(); closeNotif(); appendLog('info', '[Notify] 打开通知：' + n.title); showToast('已跳转到相关视图'); switchView('mr', null); }
+    }
+    function markAllRead() {
+      NOTIFS.forEach(function (n) { n.unread = false; });
+      renderNotifs();
+      showToast('全部标记为已读');
+    }
+
+    /* ============ 自动化规则 ============ */
+    function toggleRule(btn) {
+      const on = btn.classList.toggle('on');
+      showToast(on ? '规则已启用' : '规则已停用');
+      appendLog('info', '[Automation] 规则状态切换为：' + (on ? '启用' : '停用'));
+    }
+    function openRuleModal() { document.getElementById('ruleModal').classList.add('open'); }
+    function closeRuleModal() { document.getElementById('ruleModal').classList.remove('open'); }
+    function saveRule() {
+      closeRuleModal();
+      appendLog('info', '[Automation] 已保存规则（触发器 mr.created → 通知必选评审人，渠道 im/mail）');
+      showToast('规则已保存，由网关常驻执行');
+    }
+
+    /* ============ 视图切换（预定义 + AI 动态视图） ============ */
+    const VIEW_LABEL = { workbench: '📊 工作台', mr: '🔀 MR 视图', capacity: '📈 产能视图', automation: '⚡ 自动化', ai: '✨ AI 视图' };
+    let activeView = 'workbench';
+
+    function toggleViewMenu(e) {
+      if (e) e.stopPropagation();
+      document.getElementById('viewMenu').classList.toggle('open');
+    }
+    function closeViewMenu() { document.getElementById('viewMenu').classList.remove('open'); }
+
+    function switchView(name, btn) {
+      activeView = name;
+      ['workbench', 'mr', 'capacity', 'automation', 'ai'].forEach(v => {
+        const el = document.getElementById('view-' + v);
+        if (el) el.style.display = v === name ? 'block' : 'none';
+      });
+      const tabs = document.getElementById('canvasTabs');
+      const badge = document.getElementById('viewBadge');
+      if (name === 'workbench') { tabs.classList.remove('off'); badge.classList.remove('on'); }
+      else {
+        tabs.classList.add('off');
+        badge.classList.add('on');
+        badge.innerText = VIEW_LABEL[name];
+      }
+      document.querySelectorAll('#viewMenu button').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      closeViewMenu();
+      if (name === 'ai') replayAiCharts();
+      appendLog('info', '[View] 切换到视图：' + VIEW_LABEL[name]);
+    }
+
+    /* AI 视图：柱状图逐月生长 + 折线逐段推进 */
+    const AI_MONTHS = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+    const AI_DATA = [42, 58, 35, 71, 64, 88, 52, 76, 91, 68, 103, 47];
+    const AI_CURRENT_INDEX = 11;
+    let aiTimers = [];
+
+    function clearAiTimers() { aiTimers.forEach(t => clearTimeout(t)); aiTimers = []; }
+
+    function buildAiBars() {
+      const wrap = document.getElementById('aiBars');
+      const axis = document.getElementById('aiAxis');
+      wrap.innerHTML = '';
+      axis.innerHTML = '';
+      AI_DATA.forEach((v, i) => {
+        const col = document.createElement('div');
+        col.className = 'ai-bar-col';
+        const val = document.createElement('span');
+        val.className = 'ai-bar-val';
+        val.innerText = v;
+        const bar = document.createElement('div');
+        bar.className = 'ai-bar' + (i === AI_CURRENT_INDEX ? ' current' : '');
+        bar.style.height = '0px';
+        col.appendChild(val);
+        col.appendChild(bar);
+        wrap.appendChild(col);
+        const m = document.createElement('span');
+        m.innerText = AI_MONTHS[i];
+        if (i === AI_CURRENT_INDEX) m.className = 'current';
+        axis.appendChild(m);
+      });
+      return Math.max.apply(null, AI_DATA);
+    }
+
+    function aiTrackHeight() {
+      const wrap = document.getElementById('aiBars');
+      return Math.max(80, (wrap ? wrap.clientHeight : 190) - 22);
+    }
+
+    /* 尺寸变化后按当前可用高度重排（无动画，避免中途状态残留） */
+    function relayoutAiBars() {
+      const wrap = document.getElementById('aiBars');
+      if (!wrap || !wrap.children.length) return;
+      const max = Math.max.apply(null, AI_DATA);
+      const h = aiTrackHeight();
+      document.querySelectorAll('#aiBars .ai-bar').forEach((bar, i) => {
+        bar.style.transition = 'none';
+        bar.style.height = Math.max(4, Math.round(h * AI_DATA[i] / max)) + 'px';
+        bar.style.opacity = '1';
+        void bar.offsetHeight;
+        bar.style.transition = '';
+      });
+      document.querySelectorAll('#aiBars .ai-bar-val').forEach(v => v.classList.add('on'));
+    }
+
+    function replayAiCharts() {
+      clearAiTimers();
+      const max = buildAiBars();
+      const bars = document.querySelectorAll('#aiBars .ai-bar');
+      const vals = document.querySelectorAll('#aiBars .ai-bar-val');
+      // 柱状图：逐月生长
+      AI_DATA.forEach((v, i) => {
+        aiTimers.push(setTimeout(() => {
+          bars[i].style.height = Math.max(4, Math.round(aiTrackHeight() * v / max)) + 'px';
+          vals[i].classList.add('on');
+        }, 80 + i * 95));
+      });
+      // 折线：随月份推进绘制
+      setTimeout(() => drawAiLine(), 80);
+    }
+
+    function drawAiLine() {
+      const svg = document.getElementById('aiLine');
+      const path = document.getElementById('aiPath');
+      const area = document.getElementById('aiArea');
+      const dot = document.getElementById('aiDot');
+      const H = 180, padL = 8, padR = 8, padT = 12, padB = 18;
+      const W = Math.max(240, Math.round(svg.getBoundingClientRect().width || svg.parentElement.clientWidth || 720));
+      svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+      const max = Math.max.apply(null, AI_DATA);
+      const stepX = (W - padL - padR) / (AI_DATA.length - 1);
+      const pts = AI_DATA.map((v, i) => [padL + i * stepX, H - padB - (H - padT - padB) * v / max]);
+      const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+      path.setAttribute('d', d);
+      area.setAttribute('d', d + ' L' + pts[pts.length - 1][0] + ' ' + (H - padB) + ' L' + pts[0][0] + ' ' + (H - padB) + ' Z');
+
+      const len = path.getTotalLength();
+      path.style.strokeDasharray = len;
+      path.style.strokeDashoffset = len;
+      area.style.opacity = '0';
+      dot.setAttribute('opacity', '1');
+
+      const dur = 2400, t0 = performance.now();
+      function tick(now) {
+        const p = Math.min(1, (now - t0) / dur);
+        const ease = 1 - Math.pow(1 - p, 3);
+        path.style.strokeDashoffset = len * (1 - ease);
+        area.style.opacity = String(ease * 0.9);
+        const pt = path.getPointAtLength(len * ease);
+        dot.setAttribute('cx', pt.x.toFixed(1));
+        dot.setAttribute('cy', pt.y.toFixed(1));
+        if (p < 1) requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    }
+
+    function openAbout() { document.getElementById('aboutModal').classList.add('open'); }
+    function closeAbout() { document.getElementById('aboutModal').classList.remove('open'); }
+
+    /* 日志搜索：高亮全部命中，Enter 循环跳转 */
+    function openLogSearch() {
+      closeLogMenu();
+      if (leftColEl.classList.contains('logs-collapsed')) applyLogState(false);
+      document.getElementById('logSearchBar').classList.add('open');
+      const inp = document.getElementById('logSearchInput');
+      inp.focus();
+      inp.select();
+    }
+    function closeLogSearch() {
+      document.getElementById('logSearchBar').classList.remove('open');
+      document.getElementById('logSearchInput').value = '';
+      logQuery = '';
+      logHitIndex = -1;
+      renderLogs();
+    }
+    function onLogSearch(q) {
+      logQuery = q.trim();
+      logHitIndex = -1;
+      renderLogs();
+      if (logQuery) jumpToLogHit(true);
+    }
+    function onLogSearchKey(e) {
+      if (e.key === 'Enter') { e.preventDefault(); jumpToLogHit(false); }
+      if (e.key === 'Escape') { e.preventDefault(); closeLogSearch(); }
+    }
+    function jumpToLogHit(reset, dir) {
+      const hits = document.querySelectorAll('#logBody mark.log-hit');
+      if (!hits.length) { updateLogSearchCount(); return; }
+      const step = dir || 1;
+      if (reset || logHitIndex < 0) logHitIndex = step < 0 ? hits.length - 1 : 0;
+      else logHitIndex = (logHitIndex + step + hits.length) % hits.length;
+      hits.forEach((h, i) => h.classList.toggle('active', i === logHitIndex));
+      hits[logHitIndex].scrollIntoView({ block: 'center' });
+      updateLogSearchCount();
+    }
+
+    /* 日志右键菜单：复制选中 / 复制全部 / 搜索 / 清空 */
+    function showLogMenu(e) {
+      if (e.target.closest('.log-search')) return;
+      e.preventDefault();
+      const m = document.getElementById('logMenu');
+      m.classList.add('open');
+      const w = m.offsetWidth, h = m.offsetHeight;
+      m.style.left = Math.max(8, Math.min(e.clientX, window.innerWidth - w - 8)) + 'px';
+      m.style.top = Math.max(8, Math.min(e.clientY, window.innerHeight - h - 8)) + 'px';
+    }
+    function closeLogMenu() { document.getElementById('logMenu').classList.remove('open'); }
+    function copyText(str) {
+      if (!str || !str.trim()) { showToast('没有可复制的内容'); return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(str).then(() => showToast('已复制到剪贴板')).catch(() => showToast('复制失败，请手动选择后复制'));
+      } else { showToast('当前环境不支持自动复制'); }
+    }
+    function copyLogSelection() { closeLogMenu(); copyText(window.getSelection().toString()); }
+    function copyAllLogs() { closeLogMenu(); copyText(logEntries.map(e => '[' + e.time + '] ' + e.text).join('\n')); }
+
+    /* 折叠：日志 / AI 面板；按钮位于分界线中央，图标随状态切换 */
+    function applyLogState(collapsed) {
+      document.querySelector('.left-column').classList.toggle('logs-collapsed', collapsed);
+      document.getElementById('logPanel').classList.toggle('collapsed', collapsed);
+      const btn = document.getElementById('logToggle');
+      btn.innerHTML = collapsed ? CHEV_UP : CHEV_DOWN;
+      btn.title = collapsed ? '展开运行日志' : '折叠运行日志';
+      positionSplitters();
+    }
+    function toggleLogs() {
+      const collapsed = !document.querySelector('.left-column').classList.contains('logs-collapsed');
+      applyLogState(collapsed);
+      try { localStorage.setItem('workagent.logsCollapsed', collapsed ? '1' : '0'); } catch (e) {}
+      showToast(collapsed ? '运行日志已折叠' : '运行日志已展开');
+    }
+    let leftWidthBeforeCollapse = null;
+
+    function applyAiState(collapsed) {
+      const wasCollapsed = workspaceEl.classList.contains('ai-collapsed');
+      if (collapsed && !wasCollapsed) {
+        // 折叠前记录当前左栏宽度，展开时原样恢复
+        leftWidthBeforeCollapse = Math.round(leftColEl.getBoundingClientRect().width);
+        workspaceEl.classList.add('ai-collapsed');
+      } else if (!collapsed && wasCollapsed) {
+        workspaceEl.classList.remove('ai-collapsed');
+        const restore = leftWidthBeforeCollapse || readSavedLeftWidth();
+        if (restore > 300) appShell.style.setProperty('--left-w', restore + 'px');
+      }
+      aiPanelEl.classList.toggle('collapsed', collapsed);
+      const btn = document.getElementById('aiToggle');
+      btn.innerHTML = collapsed ? CHEV_LEFT : CHEV_RIGHT;
+      btn.title = collapsed ? '展开 AI 面板' : '折叠 AI 面板';
+      // 等布局落定后再定位分界线与按钮，并按新宽度重排 AI 图表
+      positionSplitters();
+      requestAnimationFrame(function () {
+        positionSplitters();
+        if (activeView === 'ai') { relayoutAiBars(); drawAiLine(); }
+      });
+    }
+    function readSavedLeftWidth() {
+      try {
+        const raw = localStorage.getItem(SIZE_KEY);
+        if (!raw) return 0;
+        const st = JSON.parse(raw);
+        return st.left || 0;
+      } catch (e) { return 0; }
+    }
+    function toggleAiPanel() {
+      const collapsed = !workspaceEl.classList.contains('ai-collapsed');
+      applyAiState(collapsed);
+      try { localStorage.setItem('workagent.aiCollapsed', collapsed ? '1' : '0'); } catch (e) {}
+      showToast(collapsed ? 'AI 面板已折叠，工作区已占满' : 'AI 面板已展开');
+    }
+
+    /* 系统设置：日志保留行数 */
+    function openSettings() {
+      document.getElementById('setLogRetention').value = LOG_RETENTION;
+      document.getElementById('settingsModal').classList.add('open');
+    }
+    function closeSettings() { document.getElementById('settingsModal').classList.remove('open'); }
+    function saveSettings() {
+      const v = parseInt(document.getElementById('setLogRetention').value, 10);
+      LOG_RETENTION = Math.max(50, Math.min(5000, isNaN(v) ? 500 : v));
+      try { localStorage.setItem('workagent.logRetention', String(LOG_RETENTION)); } catch (e) {}
+      if (logEntries.length > LOG_RETENTION) logEntries = logEntries.slice(-LOG_RETENTION);
+      renderLogs();
+      closeSettings();
+      showToast('已保存：日志保留 ' + LOG_RETENTION + ' 行');
+    }
+
+    function toggleDrawer(id) { document.getElementById(id).classList.toggle('open'); }
+    /* ============ 账号：登录 / 已登录信息 / 切换账号 / 退出 ============ */
+    let authState = { authed: false, user: '', loginAt: '', expireAt: '', remember: true };
+
+    function handleUserClick(e) {
+      if (e) e.stopPropagation();
+      if (!authState.authed) { openSsoModal(); return; }
+      const menu = document.getElementById('accountMenu');
+      const open = !menu.classList.contains('open');
+      menu.classList.toggle('open', open);
+    }
+    function closeAccountMenu() { document.getElementById('accountMenu').classList.remove('open'); }
+    function openSsoModal() {
+      const t = document.getElementById('ssoModalTitle');
+      const btn = document.getElementById('ssoSubmitBtn');
+      if (authState.authed) {
+        t.innerText = '🔄 切换账号';
+        btn.innerText = '重新登录并同步凭证';
+        document.getElementById('ssoUser').value = '';
+        document.getElementById('ssoUser').placeholder = '输入另一个账号';
+      } else {
+        t.innerText = '🔐 企业内网 SSO 统一认证';
+        btn.innerText = '登录并同步凭证';
+      }
+      document.getElementById('ssoModal').classList.add('open');
+      setTimeout(function () { document.getElementById('ssoUser').focus(); }, 30);
+    }
+    function closeSsoModal() {
+      document.getElementById('ssoModal').classList.remove('open');
+      if (!authState.authed) {
+        document.getElementById('ssoModalTitle').innerText = '🔐 企业内网 SSO 统一认证';
+        document.getElementById('ssoSubmitBtn').innerText = '登录并同步凭证';
+      }
+    }
+    function renderAccount() {
+      const btn = document.getElementById('ssoBtn');
+      if (authState.authed) {
+        btn.classList.add('authed');
+        btn.innerHTML = '<span class="user-avatar">' + authState.user[0].toUpperCase() + '</span><span>' + authState.user + '</span>';
+        document.getElementById('amAvatar').innerText = authState.user[0].toUpperCase();
+        document.getElementById('amName').innerText = authState.user;
+        document.getElementById('amAccount').innerText = authState.user;
+        document.getElementById('amLoginAt').innerText = authState.loginAt;
+        document.getElementById('amExpireAt').innerText = authState.expireAt;
+      } else {
+        btn.classList.remove('authed');
+        btn.innerText = '登录';
+      }
+      // 状态栏连接器跟随登录态（邮箱与引擎都依赖本地凭证）
+      document.querySelectorAll('.status-bar .sb-item[data-conn]').forEach(function (el) {
+        el.classList.toggle('ok', authState.authed);
+        el.classList.toggle('warn', !authState.authed);
+      });
+    }
+    function submitSso() {
+      const user = (document.getElementById('ssoUser').value || 'user').trim();
+      const remember = document.getElementById('ssoRemember').checked;
+      closeSsoModal();
+      closeAccountMenu();
+      const now = new Date();
+      const exp = new Date(now.getTime() + 8 * 3600 * 1000);
+      const fmt = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      authState = { authed: true, user: user, loginAt: fmt(now), expireAt: fmt(exp) + ' 前后', remember: remember };
+      renderAccount();
+      currentUser = user;
+      document.querySelectorAll('.js-user-name').forEach(el => el.innerText = user);
+      HOME_CHAT = HOME_CHAT.replace(/class="msg-name js-user-name">[^<]*</g, 'class="msg-name js-user-name">' + user + '<');
+      appendLog('ok', '[SSO] 统一认证成功（' + user + '）');
+      appendLog('info', remember
+        ? '[Vault] 凭证已加密写入 ~/.workagent/vault/credentials.enc（AES-256-GCM · 主密钥存系统密钥环 · 绑定本机指纹），邮箱 / Bug 平台 / Playwright 已刷新'
+        : '[Vault] 本次为临时会话，凭证仅驻留内存，关闭进程后失效');
+      showToast('登录成功，凭证已同步');
+    }
+
+    function openAccountDetail() {
+      closeAccountMenu();
+      const lines = [
+        '账号：' + authState.user,
+        '登录时间：' + authState.loginAt,
+        '凭证过期：' + authState.expireAt,
+        '凭据位置：~/.workagent/vault/credentials.enc',
+        '加密方式：AES-256-GCM · 主密钥存系统密钥环 · 绑定本机指纹',
+        '共享范围：邮箱 / 日历 / Bug 平台 / Playwright SSO'
+      ];
+      appendChat('agent', '当前登录账号信息：<br>' + lines.map(function (l) { return '· ' + esc(l); }).join('<br>'));
+      showToast('账号信息已输出到对话');
+    }
+    function switchAccount() {
+      closeAccountMenu();
+      openSsoModal();
+    }
+    function logoutAccount() {
+      closeAccountMenu();
+      authState = { authed: false, user: '', loginAt: '', expireAt: '', remember: true };
+      renderAccount();
+      appendLog('warn', '[SSO] 已退出登录，本地凭证已清除（' + (authState.remember ? '保险库记录已删除' : '临时会话') + '）');
+      showToast('已退出登录');
+      const c = document.getElementById('chatInput');
+      if (c) { c.value = ''; syncSendBtn(); }
+    }
+    function openReqModal() { document.getElementById('reqModal').classList.add('open'); }
+    function closeReqModal() { document.getElementById('reqModal').classList.remove('open'); }
+    function submitReqModal() {
+      const id = document.getElementById('reqIdInput').value;
+      const focus = document.getElementById('reqFocusInput').value;
+      closeReqModal();
+      appendChat('user', '读取需求单 ' + id + ' 生成测试用例（' + focus + '）');
+      appendLog('info', '[AutoTask] /gen-test ' + id);
+      setTimeout(() => appendChat('agent', '已完成 ' + id + ' 用例生成，请在左侧内容呈现区切换【🧪 测试用例树】查看。'), 300);
+    }
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.innerText = msg;
+      t.style.display = 'block';
+      clearTimeout(window._tt);
+      window._tt = setTimeout(() => t.style.display = 'none', 2000);
+    }
+
+    /* ============ 区块尺寸：4 条分界线拖拽 + 自动持久化（无复位） ============ */
+    const appShell = document.querySelector('.app-shell');
+    const workspaceEl = document.querySelector('.workspace');
+    const leftColEl = document.querySelector('.left-column');
+    const aiPanelEl = document.querySelector('.ai-panel');
+    const canvasEl = document.getElementById('canvasPanel');
+    const logEl = document.getElementById('logPanel');
+    const composerEl = document.querySelector('.composer');
+    const composerBoxEl = document.querySelector('.composer-box');
+    const szV = document.getElementById('szV');
+    const szLog = document.getElementById('szLog');
+    const szComposer = document.getElementById('szComposer');
+    const SIZE_KEY = 'workagent.sizes.v1';
+    let szDrag = null;
+
+    function rectTo(node, x, y, w, h) {
+      node.style.left = Math.round(x) + 'px';
+      node.style.top = Math.round(y) + 'px';
+      node.style.width = Math.round(w) + 'px';
+      node.style.height = Math.round(h) + 'px';
+    }
+    function positionSplitters() {
+      if (!canvasEl) return;
+      const lr = leftColEl.getBoundingClientRect();
+      const ar = aiPanelEl.getBoundingClientRect();
+      const cr = canvasEl.getBoundingClientRect();
+      const gr = logEl.getBoundingClientRect();
+      const cmr = composerEl.getBoundingClientRect();
+      const logCollapsed = leftColEl.classList.contains('logs-collapsed');
+      const aiCollapsed = workspaceEl.classList.contains('ai-collapsed');
+
+      // 左右分栏：AI 面板折叠时禁用
+      const wr = workspaceEl.getBoundingClientRect();
+      if (aiCollapsed) {
+        szV.classList.add('disabled');
+      } else {
+        szV.classList.remove('disabled');
+        rectTo(szV, (lr.right + ar.left) / 2 - 5, wr.top, 10, wr.height);
+      }
+
+      // 日志分界线：折叠时禁用，仍留一个贴底的热区位置
+      szLog.classList.toggle('disabled', logCollapsed);
+      if (logCollapsed) rectTo(szLog, lr.left, gr.top - 5, lr.width, 10);
+      else rectTo(szLog, lr.left, (cr.bottom + gr.top) / 2 - 5, lr.width, 10);
+
+      szComposer.classList.toggle('disabled', aiCollapsed);
+      if (!aiCollapsed) {
+        const cbr = composerBoxEl.getBoundingClientRect();
+        rectTo(szComposer, cbr.left, cbr.top - 5, cbr.width, 10);
+      }
+
+      // 折叠按钮：放在分界线中央（水平/垂直居中）
+      const logBtnY = ((cr.bottom + gr.top) / 2) - 12;
+      rectTo(document.getElementById('logToggle'), lr.left + lr.width / 2 - 12, logBtnY, 24, 24);
+      if (aiCollapsed) {
+        rectTo(document.getElementById('aiToggle'), wr.right - 28, wr.top + wr.height / 2 - 12, 24, 24);
+      } else {
+        rectTo(document.getElementById('aiToggle'), (lr.right + ar.left) / 2 - 12, ar.top + ar.height / 2 - 12, 24, 24);
+      }
+    }
+    function sizeState() {
+      return {
+        left: leftColEl.getBoundingClientRect().width,
+        log: logEl.getBoundingClientRect().height,
+        composer: composerEl.getBoundingClientRect().height
+      };
+    }
+    function clampNum(v, min, max) { return Math.max(min, Math.min(max, v)); }
+    function startSizeDrag(e, kind) {
+      e.preventDefault();
+      const st = sizeState();
+      szDrag = { kind: kind, x: e.clientX, y: e.clientY, left: st.left, log: st.log, composer: st.composer };
+      e.currentTarget.classList.add('dragging');
+      document.body.classList.add('resizing');
+      document.body.style.cursor = kind === 'v' ? 'col-resize' : 'row-resize';
+      window.addEventListener('pointermove', onSizeMove);
+      window.addEventListener('pointerup', endSizeDrag, { once: true });
+    }
+    function onSizeMove(e) {
+      if (!szDrag) return;
+      const d = szDrag;
+      if (d.kind === 'v') {
+        const maxLeft = window.innerWidth - 16 - 8 - 380;
+        const w = clampNum(d.left + (e.clientX - d.x), 520, Math.max(520, maxLeft));
+        appShell.style.setProperty('--left-w', w + 'px');
+      } else if (d.kind === 'log') {
+        const lh = leftColEl.getBoundingClientRect().height;
+        const max = Math.max(120, lh - 46 - 24 - 120);
+        const h = clampNum(d.log - (e.clientY - d.y), 80, max);
+        leftColEl.style.setProperty('--log-h', h + 'px');
+      } else if (d.kind === 'composer') {
+        const ph = aiPanelEl.getBoundingClientRect().height;
+        const max = Math.max(140, ph - 200);
+        const h = clampNum(d.composer - (e.clientY - d.y), 56, max);
+        aiPanelEl.style.setProperty('--composer-h', h + 'px');
+      }
+      positionSplitters();
+    }
+    function endSizeDrag() {
+      window.removeEventListener('pointermove', onSizeMove);
+      document.body.classList.remove('resizing');
+      document.body.style.cursor = '';
+      document.querySelectorAll('.sz.dragging').forEach(n => n.classList.remove('dragging'));
+      szDrag = null;
+      persistSizes();
+      positionSplitters();
+    }
+    function persistSizes() {
+      if (workspaceEl.classList.contains('ai-collapsed')) return;
+      try {
+        const st = sizeState();
+        localStorage.setItem(SIZE_KEY, JSON.stringify({
+          left: Math.round(st.left),
+          log: Math.round(st.log), composer: Math.round(st.composer)
+        }));
+      } catch (e) {}
+    }
+    function restoreSizes() {
+      try {
+        const raw = localStorage.getItem(SIZE_KEY);
+        if (!raw) return;
+        const st = JSON.parse(raw);
+        if (st.left > 300) appShell.style.setProperty('--left-w', st.left + 'px');
+        if (st.log > 30) leftColEl.style.setProperty('--log-h', st.log + 'px');
+        if (st.composer > 40) aiPanelEl.style.setProperty('--composer-h', st.composer + 'px');
+      } catch (e) {}
+    }
+    function bindSplitter(node, kind) {
+      node.addEventListener('pointerdown', function (e) { startSizeDrag(e, kind); });
+    }
+
+    // 点击空白处关闭各类菜单/浮层；Esc 同理
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('#rowMenu')) closeRowMenu();
+      if (!e.target.closest('#logMenu')) closeLogMenu();
+      if (!e.target.closest('#modelMenu') && !e.target.closest('#modelSelect')) closeModelMenu();
+      if (!e.target.closest('#viewMenu') && !e.target.closest('#viewMenuBtn')) closeViewMenu();
+      if (!e.target.closest('#accountMenu') && !e.target.closest('#ssoBtn')) closeAccountMenu();
+      if (!e.target.closest('#cmdMenu')) closeCmdMenu();
+      if (!e.target.closest('#notifPop') && !e.target.closest('#bellBtn')) closeNotif();
+      if (!e.target.closest('#histPop') && !e.target.closest('#histBtn')) closeHistory();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { closeRowMenu(); closeLogMenu(); closeModelMenu(); closeViewMenu(); closeAccountMenu(); closeCmdMenu(); closeNotif(); closeHistory(); closeSettings(); closeAbout(); closeRuleModal(); }
+      if ((e.metaKey || e.ctrlKey) && String(e.key).toLowerCase() === 'f') {
+        e.preventDefault();
+        openLogSearch();
+      }
+    });
+
+    // 初始化：保留行数 / 日志渲染 / 尺寸恢复 / 分界线绑定 / 会话 / 折叠状态
+    try {
+      const savedRetention = parseInt(localStorage.getItem('workagent.logRetention'), 10);
+      if (savedRetention >= 50 && savedRetention <= 5000) LOG_RETENTION = savedRetention;
+    } catch (e) {}
+    if (logEntries.length > LOG_RETENTION) logEntries = logEntries.slice(-LOG_RETENTION);
+    renderLogs();
+    restoreSizes();
+    bindSplitter(szV, 'v');
+    bindSplitter(szLog, 'log');
+    bindSplitter(szComposer, 'composer');
+    window.addEventListener('resize', function () {
+      if (!workspaceEl.classList.contains('ai-collapsed')) {
+        const maxLeft = window.innerWidth - 16 - 8 - 380;
+        if (leftColEl.getBoundingClientRect().width > maxLeft) {
+          appShell.style.setProperty('--left-w', Math.max(520, maxLeft) + 'px');
+        }
+      }
+      positionSplitters();
+    });
+    renderModelState();
+    syncSendBtn();
+    renderNotifs();
+    sessions[0].count = chatBox.querySelectorAll('.msg').length;
+    syncHeader(sessions[0]);
+    renderHistory();
+
+    // 首帧后定位 4 条分界线与折叠按钮（等字体与网格布局稳定）
+    requestAnimationFrame(function () { requestAnimationFrame(positionSplitters); });
+    window.addEventListener('load', positionSplitters);
+    try {
+      applyLogState(localStorage.getItem('workagent.logsCollapsed') === '1');
+      applyAiState(localStorage.getItem('workagent.aiCollapsed') === '1');
+    } catch (e) {}
+  </script>
+</body>
+</html>
